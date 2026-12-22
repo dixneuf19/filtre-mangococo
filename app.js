@@ -1,5 +1,6 @@
 import { FaceLandmarker, FilesetResolver } from "./vendor/mediapipe/vision_bundle.mjs";
 import { FRUITS, STYLE } from "./config.js";
+import { loadMp4Library, toMp4 } from "./mp4.js";
 
 // MediaPipe Face Landmarker mesh indices (478 points).
 // "Right" and "left" are the filmed person's own.
@@ -424,6 +425,7 @@ async function startRecording() {
 
   if (state.placing) togglePlacing(false);
   btnVideo.disabled = true;
+  loadMp4Library().catch((e) => console.warn("MP4 library not loaded", e));
   let microphone = null;
   try {
     // Settings for music: no noise filters eating the brass
@@ -440,7 +442,12 @@ async function startRecording() {
   microphone?.getAudioTracks().forEach((track) => stream.addTrack(track));
 
   const [type, extension] = format;
-  const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: STYLE.videoBitrate });
+  const recorder = new MediaRecorder(stream, {
+    mimeType: type,
+    // WebM is re-encoded afterwards: record it in better quality to limit the loss
+    videoBitsPerSecond: extension === "mp4" ? STYLE.videoBitrate : 4 * STYLE.videoBitrate,
+    audioBitsPerSecond: STYLE.audioBitrate,
+  });
   recording.recorder = recorder;
   recording.chunks = [];
   recorder.ondataavailable = (e) => e.data.size && recording.chunks.push(e.data);
@@ -448,7 +455,7 @@ async function startRecording() {
     stream.getTracks().forEach((track) => track.stop());
     const blob = new Blob(recording.chunks, { type: type.split(";")[0] });
     recording.chunks = [];
-    if (blob.size) shareOrDownload(blob, fileName(extension));
+    if (blob.size) exportVideo(blob, extension);
   };
   recorder.start(1000);
 
@@ -459,6 +466,25 @@ async function startRecording() {
   btnVideo.textContent = "⏹️ Arrêter le film";
   btnVideo.classList.add("recording");
   btnVideo.disabled = false;
+}
+
+async function exportVideo(blob, extension) {
+  const name = fileName("mp4");
+  btnVideo.disabled = true;
+  btnVideo.textContent = "⏳ Préparation de la vidéo…";
+  try {
+    const mp4 = await toMp4(blob, (progress) => {
+      btnVideo.textContent = `⏳ Préparation de la vidéo… ${Math.round(progress * 100)} %`;
+    });
+    await shareOrDownload(mp4, name);
+  } catch (e) {
+    console.warn("MP4 conversion failed, keeping the original recording", e);
+    if (extension !== "mp4") say("Conversion en MP4 impossible ici : la vidéo est en WebM.");
+    await shareOrDownload(blob, name.replace(/mp4$/, extension));
+  } finally {
+    btnVideo.textContent = "🎬 Filmer avec le son";
+    btnVideo.disabled = false;
+  }
 }
 
 function stopRecording() {

@@ -63,6 +63,7 @@ export const STYLE = {
   maxWidth: 1080,
   // Maximum video length, in seconds
   maxVideoSeconds: 60,
-  // Video bitrate, in bits per second
-  videoBitrate: 6_000_000,
+  // Bitrates, in bits per second: about 10 MB per minute of video
+  videoBitrate: 1_200_000,
+  audioBitrate: 128_000,
 };
