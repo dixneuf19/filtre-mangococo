@@ -22,6 +22,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Cloudflare lets browsers keep JS and CSS for 4 hours: a new URL per deploy
+      # stops a new page from running with old files
+      - name: Version file URLs
+        run: |
+          set -euo pipefail
+          v="${GITHUB_SHA::8}"
+          sed -i.bak -E "s#\"((\./)?(style\.css|app\.js|config\.js)|assets/[^\"?]+)\"#\"\1?v=${v}\"#g" index.html app.js config.js
+          rm -- *.bak
+          grep -qF "\"style.css?v=${v}\"" index.html
+          grep -qF "\"app.js?v=${v}\"" index.html
+          grep -qF "\"./config.js?v=${v}\"" app.js
+          grep -qF "?v=${v}\"" config.js
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

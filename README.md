@@ -28,7 +28,7 @@ Les fruits de `assets/` sont des dessins provisoires : remplacer par de vraies p
 
 ## Déploiement
 
-GitHub Pages via `.github/workflows/deploy.yml`, à chaque push sur `main`, sur https://tetaclaque.mangococo.fr (CNAME Cloudflare proxifié vers `dixneuf19.github.io`).
+GitHub Pages via `.github/workflows/deploy.yml`, à chaque push sur `main`, sur https://tetaclaque.mangococo.fr (CNAME Cloudflare proxifié vers `dixneuf19.github.io`). Le workflow ajoute l'identifiant du commit aux URL des fichiers (`app.js?v=...`), pour qu'une nouvelle page ne charge pas d'anciens fichiers gardés en cache.
 
 ## Fichiers tiers
 
