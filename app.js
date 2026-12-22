@@ -11,6 +11,15 @@ const LEVRES = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269
 const TAILLE_REPOS = { oeil: 0.48, bouche: 0.8 };
 const RAPPORT_SORTIE = 5 / 4; // portrait façon Insta, 1080 x 1350
 
+// Les trois morceaux, avec la hauteur de leur cadre de placement (par rapport à la largeur)
+const MORCEAUX = [
+  { cle: "bouche", taille: TAILLE_REPOS.bouche, hauteur: 0.45, graine: 3 },
+  { cle: "oeilGauche", taille: TAILLE_REPOS.oeil, hauteur: 0.5, graine: 1 },
+  { cle: "oeilDroit", taille: TAILLE_REPOS.oeil, hauteur: 0.5, graine: 2 },
+];
+const CLE_REGLAGES = "mangococo-reglages";
+const CLE_FOND = "mangococo-fond";
+
 const $ = (id) => document.getElementById(id);
 const canvas = $("sortie");
 const ctx = canvas.getContext("2d");
@@ -23,6 +32,12 @@ const fichier = $("fichier");
 const btnVideo = $("btn-video");
 const rec = $("rec");
 const recTemps = $("rec-temps");
+const btnPlacer = $("btn-placer");
+const fichierFond = $("fichier-fond");
+const edition = $("edition");
+const btnReinitialiser = $("btn-reinitialiser");
+const btnCopier = $("btn-copier");
+const btnRetirerFond = $("btn-retirer-fond");
 const reperes = new URLSearchParams(location.search).has("reperes");
 
 const etat = {
@@ -33,7 +48,13 @@ const etat = {
   points: null, // points lissés, en pixels de la source
   dernierTemps: -1,
   fruit: 0,
+  fonds: [...FRUITS], // les fruits, plus le fond perso s'il y en a un
   images: new Map(),
+  reglages: lireStockage(CLE_REGLAGES) ?? {}, // déplacements faits à la main, par fond
+  edition: false,
+  selection: null, // clé du morceau sélectionné en mode placement
+  glisse: null,
+  rect: null, // où le fond est dessiné, en pixels du canvas
 };
 
 canvas.width = STYLE.largeurMax;
@@ -171,11 +192,12 @@ function centre(indices) {
   return { x: x / indices.length, y: y / indices.length };
 }
 
-function rectangleFruit(img) {
-  const marge = 0.04;
+// Un fruit tient dans le cadre avec une marge, une photo perso remplit tout le cadre
+function rectangleFruit(img, couvrir) {
+  const marge = couvrir ? 0 : 0.04;
   const W = canvas.width * (1 - 2 * marge);
   const H = canvas.height * (1 - 2 * marge);
-  const echelle = Math.min(W / img.naturalWidth, H / img.naturalHeight);
+  const echelle = (couvrir ? Math.max : Math.min)(W / img.naturalWidth, H / img.naturalHeight);
   const w = img.naturalWidth * echelle;
   const h = img.naturalHeight * echelle;
   return { x: (canvas.width - w) / 2, y: (canvas.height - h) / 2, w, h };
@@ -249,13 +271,23 @@ function dessinerRepere(x, y) {
   ctx.restore();
 }
 
+function fondActuel() {
+  return etat.fonds[etat.fruit];
+}
+
+// Réglage d'un morceau : celui fait à la main s'il existe, sinon celui de config.js
+function reglage(fruit, cle) {
+  return { ...fruit[cle], ...etat.reglages[fruit.id]?.[cle] };
+}
+
 function dessiner() {
-  const fruit = FRUITS[etat.fruit];
+  const fruit = fondActuel();
   const img = etat.images.get(fruit.id);
   ctx.fillStyle = fruit.fond;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   if (!img) return;
-  const rect = rectangleFruit(img);
+  const rect = rectangleFruit(img, fruit.perso);
+  etat.rect = rect;
   ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h);
 
   if (etat.points && etat.source) {
@@ -267,13 +299,16 @@ function dessiner() {
     const commun = { rect, inclinaison, ecartYeux, miroir };
     // En miroir, l'oeil gauche de la personne apparaît à gauche de l'écran
     const [oeilEcranGauche, oeilEcranDroit] = miroir ? [OEIL_GAUCHE, OEIL_DROIT] : [OEIL_DROIT, OEIL_GAUCHE];
-    collerMorceau({ ...commun, indices: LEVRES, reglage: fruit.bouche, taille: TAILLE_REPOS.bouche, graine: 3 });
-    collerMorceau({ ...commun, indices: oeilEcranGauche, reglage: fruit.oeilGauche, taille: TAILLE_REPOS.oeil, graine: 1 });
-    collerMorceau({ ...commun, indices: oeilEcranDroit, reglage: fruit.oeilDroit, taille: TAILLE_REPOS.oeil, graine: 2 });
+    const indices = { bouche: LEVRES, oeilGauche: oeilEcranGauche, oeilDroit: oeilEcranDroit };
+    for (const m of MORCEAUX) {
+      collerMorceau({ ...commun, indices: indices[m.cle], reglage: reglage(fruit, m.cle), taille: m.taille, graine: m.graine });
+    }
   }
 
+  if (etat.edition) dessinerCadres(fruit, rect);
   if (reperes) {
-    for (const r of [fruit.oeilGauche, fruit.oeilDroit, fruit.bouche]) {
+    for (const m of MORCEAUX) {
+      const r = reglage(fruit, m.cle);
       dessinerRepere(rect.x + r.x * rect.w, rect.y + r.y * rect.h);
     }
   }
@@ -296,14 +331,20 @@ function boucle() {
 // ---------- Boutons ----------
 
 function majBoutonFruit() {
-  const suivant = FRUITS[(etat.fruit + 1) % FRUITS.length];
-  btnFruit.textContent = `${suivant.emoji} Passer à la ${suivant.nom.toLowerCase()}`;
+  const suivant = etat.fonds[(etat.fruit + 1) % etat.fonds.length];
+  const nom = suivant.perso ? "ton fond" : `la ${suivant.nom.toLowerCase()}`;
+  btnFruit.textContent = `${suivant.emoji} Passer à ${nom}`;
+  btnFruit.hidden = etat.fonds.length < 2;
+  btnRetirerFond.hidden = !fondActuel().perso;
 }
 
-btnFruit.addEventListener("click", () => {
-  etat.fruit = (etat.fruit + 1) % FRUITS.length;
+function choisirFond(index) {
+  etat.fruit = index;
+  etat.selection = null;
   majBoutonFruit();
-});
+}
+
+btnFruit.addEventListener("click", () => choisirFond((etat.fruit + 1) % etat.fonds.length));
 
 btnWebcam.addEventListener("click", () => demarrerWebcam());
 
@@ -315,7 +356,7 @@ fichier.addEventListener("change", () => {
 
 function nomFichier(extension) {
   const date = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-  return `mango-coco-${FRUITS[etat.fruit].id}-${date}.${extension}`;
+  return `mango-coco-${fondActuel().id}-${date}.${extension}`;
 }
 
 // Sur téléphone, ouvre le menu de partage (Enregistrer, Insta, WhatsApp…).
@@ -339,6 +380,11 @@ async function partagerOuTelecharger(blob, nom) {
 }
 
 btnEnregistrer.addEventListener("click", () => {
+  // Pas de cadres de placement dans l'image
+  if (etat.edition) {
+    basculerEdition(false);
+    dessiner();
+  }
   canvas.toBlob((blob) => blob && partagerOuTelecharger(blob, nomFichier("png")), "image/png");
 });
 
@@ -366,6 +412,7 @@ async function demarrerVideo() {
     return;
   }
 
+  if (etat.edition) basculerEdition(false);
   btnVideo.disabled = true;
   try {
     // Réglages pour de la musique : pas de filtre anti-bruit qui mange les cuivres
@@ -422,13 +469,254 @@ function majChrono() {
 
 btnVideo.addEventListener("click", () => (tournage.enregistreur ? arreterVideo() : demarrerVideo()));
 
+// ---------- Fond perso et placement à la main ----------
+
+// Tout reste dans le navigateur (localStorage), rien n'est envoyé.
+function lireStockage(cle) {
+  try {
+    return JSON.parse(localStorage.getItem(cle));
+  } catch {
+    return null;
+  }
+}
+
+function ecrireStockage(cle, valeur) {
+  try {
+    localStorage.setItem(cle, JSON.stringify(valeur));
+    return true;
+  } catch (e) {
+    console.warn("Stockage impossible", e);
+    return false;
+  }
+}
+
+async function ajouterFondPerso(dataUrl) {
+  const img = await chargerImage(dataUrl);
+  // Positions de départ : celles de la coco, à ajuster ensuite à la main
+  const modele = FRUITS.find((f) => f.id === "coco") ?? FRUITS[0];
+  const fond = { ...modele, id: "perso", nom: "Mon fond", emoji: "🍍", image: dataUrl, fond: "#000", perso: true };
+  etat.images.set("perso", img);
+  etat.fonds = [...FRUITS, fond];
+  return etat.fonds.length - 1;
+}
+
+// Réduit la photo pour qu'elle tienne dans le localStorage (quelques Mo au plus)
+async function reduirePhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await chargerImage(url);
+    const echelle = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * echelle);
+    c.height = Math.round(img.naturalHeight * echelle);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.85);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+fichierFond.addEventListener("change", async () => {
+  const f = fichierFond.files?.[0];
+  fichierFond.value = "";
+  if (!f) return;
+  let dataUrl;
+  try {
+    dataUrl = await reduirePhoto(f);
+  } catch {
+    dire("Impossible de lire cette image.");
+    return;
+  }
+  const index = await ajouterFondPerso(dataUrl);
+  const sauve = ecrireStockage(CLE_FOND, { image: dataUrl });
+  choisirFond(index);
+  basculerEdition(true);
+  dire(sauve ? "Place les yeux et la bouche sur ton fond ✋" : "Fond chargé, mais trop gros pour être gardé après rechargement.");
+});
+
+btnRetirerFond.addEventListener("click", () => {
+  localStorage.removeItem(CLE_FOND);
+  delete etat.reglages.perso;
+  ecrireStockage(CLE_REGLAGES, etat.reglages);
+  etat.images.delete("perso");
+  etat.fonds = [...FRUITS];
+  choisirFond(0);
+});
+
+function basculerEdition(actif = !etat.edition) {
+  etat.edition = actif;
+  etat.selection = null;
+  edition.hidden = !actif;
+  btnPlacer.setAttribute("aria-pressed", String(actif));
+  btnPlacer.textContent = actif ? "✅ Placement terminé" : "✋ Placer yeux et bouche";
+  canvas.classList.toggle("edition-active", actif);
+}
+
+btnPlacer.addEventListener("click", () => basculerEdition());
+
+btnReinitialiser.addEventListener("click", () => {
+  delete etat.reglages[fondActuel().id];
+  ecrireStockage(CLE_REGLAGES, etat.reglages);
+});
+
+btnCopier.addEventListener("click", async () => {
+  const fruit = fondActuel();
+  const arrondi = (v) => Math.round(v * 1000) / 1000;
+  const lignes = MORCEAUX.map(({ cle }) => {
+    const r = reglage(fruit, cle);
+    return `    ${cle}: { x: ${arrondi(r.x)}, y: ${arrondi(r.y)}, largeur: ${arrondi(r.largeur)}, rotation: ${Math.round(r.rotation)}, marge: [${r.marge.join(", ")}] },`;
+  }).join("\n");
+  try {
+    await navigator.clipboard.writeText(lignes);
+    dire("Réglages copiés : colle-les dans config.js 📋");
+  } catch {
+    console.log(lignes);
+    dire("Copie impossible ici : les réglages sont dans la console.");
+  }
+});
+
+// Géométrie d'un morceau sur le canvas : centre, demi-largeur, angle, poignée
+function geometrie(fruit, cle, rect) {
+  const r = reglage(fruit, cle);
+  const angle = (r.rotation * Math.PI) / 180;
+  // Le cadre suit la découpe visible, marge comprise
+  const demi = ((r.marge?.[0] ?? 1) * r.largeur * rect.w) / 2;
+  const cx = rect.x + r.x * rect.w;
+  const cy = rect.y + r.y * rect.h;
+  return { cx, cy, demi, angle, px: cx + Math.cos(angle) * demi, py: cy + Math.sin(angle) * demi };
+}
+
+function dessinerCadres(fruit, rect) {
+  const pixel = canvas.width / canvas.getBoundingClientRect().width || 1;
+  for (const m of MORCEAUX) {
+    const g = geometrie(fruit, m.cle, rect);
+    const choisi = etat.selection === m.cle;
+    ctx.save();
+    ctx.translate(g.cx, g.cy);
+    ctx.rotate(g.angle);
+    ctx.strokeStyle = choisi ? "#ff1f9a" : "rgba(255,255,255,0.9)";
+    ctx.lineWidth = 3 * pixel;
+    ctx.setLineDash(choisi ? [] : [10 * pixel, 8 * pixel]);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, g.demi, g.demi * m.hauteur, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    if (choisi) {
+      ctx.save();
+      ctx.fillStyle = "#ff1f9a";
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 3 * pixel;
+      ctx.beginPath();
+      ctx.arc(g.px, g.py, 14 * pixel, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
+function pointCanvas(e) {
+  const b = canvas.getBoundingClientRect();
+  return { x: ((e.clientX - b.left) / b.width) * canvas.width, y: ((e.clientY - b.top) / b.height) * canvas.height };
+}
+
+function modifierReglage(cle, changements) {
+  const id = fondActuel().id;
+  etat.reglages[id] ??= {};
+  etat.reglages[id][cle] = { ...etat.reglages[id][cle], ...changements };
+}
+
+canvas.addEventListener("pointerdown", (e) => {
+  if (!etat.edition || !etat.rect) return;
+  const p = pointCanvas(e);
+  const fruit = fondActuel();
+  const pixel = canvas.width / canvas.getBoundingClientRect().width;
+
+  if (etat.selection) {
+    const g = geometrie(fruit, etat.selection, etat.rect);
+    if (Math.hypot(p.x - g.px, p.y - g.py) < 28 * pixel) {
+      etat.glisse = { type: "poignee", cle: etat.selection };
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
+  }
+  // Le morceau le plus haut d'abord (les yeux sont dessinés après la bouche)
+  const touche = [...MORCEAUX].reverse().find((m) => {
+    const g = geometrie(fruit, m.cle, etat.rect);
+    const cos = Math.cos(-g.angle);
+    const sin = Math.sin(-g.angle);
+    const dx = p.x - g.cx;
+    const dy = p.y - g.cy;
+    const u = (dx * cos - dy * sin) / g.demi;
+    const v = (dx * sin + dy * cos) / Math.max(g.demi * m.hauteur, 20 * pixel);
+    return u * u + v * v <= 1.2;
+  });
+  etat.selection = touche?.cle ?? null;
+  if (touche) {
+    const g = geometrie(fruit, touche.cle, etat.rect);
+    etat.glisse = { type: "deplacer", cle: touche.cle, dx: p.x - g.cx, dy: p.y - g.cy };
+    canvas.setPointerCapture(e.pointerId);
+  }
+});
+
+canvas.addEventListener("pointermove", (e) => {
+  const glisse = etat.glisse;
+  if (!glisse || !etat.rect) return;
+  const p = pointCanvas(e);
+  const rect = etat.rect;
+  if (glisse.type === "deplacer") {
+    modifierReglage(glisse.cle, {
+      x: (p.x - glisse.dx - rect.x) / rect.w,
+      y: (p.y - glisse.dy - rect.y) / rect.h,
+    });
+  } else {
+    const r = reglage(fondActuel(), glisse.cle);
+    const g = geometrie(fondActuel(), glisse.cle, rect);
+    const vx = p.x - g.cx;
+    const vy = p.y - g.cy;
+    modifierReglage(glisse.cle, {
+      largeur: Math.min(1.5, Math.max(0.04, (2 * Math.hypot(vx, vy)) / ((r.marge?.[0] ?? 1) * rect.w))),
+      rotation: (Math.atan2(vy, vx) * 180) / Math.PI,
+    });
+  }
+});
+
+function finirGlisse() {
+  if (!etat.glisse) return;
+  etat.glisse = null;
+  ecrireStockage(CLE_REGLAGES, etat.reglages);
+}
+canvas.addEventListener("pointerup", finirGlisse);
+canvas.addEventListener("pointercancel", finirGlisse);
+
+// Molette : agrandir ou rétrécir le morceau sélectionné
+canvas.addEventListener(
+  "wheel",
+  (e) => {
+    if (!etat.edition || !etat.selection) return;
+    e.preventDefault();
+    const r = reglage(fondActuel(), etat.selection);
+    modifierReglage(etat.selection, { largeur: Math.min(1.5, Math.max(0.04, r.largeur * Math.exp(-e.deltaY * 0.001))) });
+    ecrireStockage(CLE_REGLAGES, etat.reglages);
+  },
+  { passive: false },
+);
+
 // ---------- Démarrage ----------
 
 async function demarrer() {
-  majBoutonFruit();
   await Promise.all(
     FRUITS.map(async (f) => etat.images.set(f.id, await chargerImage(f.image))),
   );
+  const fondSauve = lireStockage(CLE_FOND);
+  if (fondSauve) {
+    try {
+      await ajouterFondPerso(fondSauve.image);
+    } catch {
+      localStorage.removeItem(CLE_FOND);
+    }
+  }
+  majBoutonFruit();
   requestAnimationFrame(boucle);
   const webcam = demarrerWebcam();
   try {

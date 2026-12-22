@@ -121,7 +121,6 @@ button[hidden] { display: none; }
   opacity: 0.75;
 }
 
-#btn-webcam:not([hidden]) ~ .bouton { grid-column: 1 / -1; }
 
 button.video { background: #ff6b5b; }
 button.video.en-cours { background: var(--encre); color: var(--papier); }
@@ -141,3 +140,23 @@ button.video.en-cours { background: var(--encre); color: var(--papier); }
 }
 .rec[hidden] { display: none; }
 @keyframes clignote { 50% { opacity: 0.55; } }
+
+#btn-webcam { grid-column: 1 / -1; }
+button[aria-pressed="true"] { background: #ff4fb0; color: #fff; }
+
+.edition {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  border: 3px dashed var(--encre);
+  border-radius: 8px;
+  background: #ffe3f3;
+}
+.edition[hidden] { display: none; }
+.edition p { flex-basis: 100%; margin: 0; font-size: 0.9rem; }
+.edition button { flex: 1 1 auto; font-size: 0.95rem; padding: 8px; }
+
+#sortie.edition-active { touch-action: none; cursor: grab; }
+#sortie.edition-active:active { cursor: grabbing; }

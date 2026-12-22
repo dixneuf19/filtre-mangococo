@@ -8,6 +8,8 @@ Tout tourne dans le navigateur (MediaPipe Face Landmarker, canvas). Aucune image
 
 - Webcam ou photo importée, mangue ou coco
 - 📸 image PNG 1080 × 1350
+- 🍍 n'importe quelle photo comme fond, gardée dans le navigateur
+- ✋ placement à la main des yeux et de la bouche : glisser pour déplacer, poignée rose pour agrandir et tourner, molette pour la taille ; gardé par fond, « Copier les réglages » donne les lignes pour `config.js`
 - 🎬 vidéo du résultat avec le son du micro (MP4 si le navigateur sait, sinon WebM), 60 s max, filtres anti-bruit coupés pour garder la musique
 
 ## Lancer en local

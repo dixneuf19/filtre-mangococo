@@ -22,9 +22,20 @@
 
     <nav class="boutons">
       <button id="btn-fruit" type="button">🥥 Passer à la coco</button>
-      <button id="btn-webcam" type="button" hidden>📷 Webcam</button>
-      <label class="bouton" for="fichier">🖼️ Importer une photo</label>
+      <button id="btn-placer" type="button" aria-pressed="false">✋ Placer yeux et bouche</button>
+      <label class="bouton" for="fichier">🙂 Visage depuis une photo</label>
       <input id="fichier" type="file" accept="image/*" hidden>
+      <label class="bouton" for="fichier-fond">🍍 Mon propre fond</label>
+      <input id="fichier-fond" type="file" accept="image/*" hidden>
+      <button id="btn-webcam" type="button" hidden>📷 Revenir à la webcam</button>
+
+      <div id="edition" class="edition" hidden>
+        <p>Glisse un morceau pour le déplacer, tire la poignée rose pour l'agrandir ou le tourner.</p>
+        <button id="btn-reinitialiser" type="button">↺ Remettre à zéro</button>
+        <button id="btn-copier" type="button">📋 Copier les réglages</button>
+        <button id="btn-retirer-fond" type="button" hidden>🗑️ Retirer mon fond</button>
+      </div>
+
       <button id="btn-enregistrer" type="button" class="principal">📸 Enregistrer l'image</button>
       <button id="btn-video" type="button" class="principal video">🎬 Filmer avec le son</button>
     </nav>
