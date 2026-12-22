@@ -17,9 +17,9 @@ export const FRUITS = [
     emoji: "🥭",
     image: "assets/mango.webp",
     background: "#2bb5a8",
-    leftEye: { x: 0.33, y: 0.38, width: 0.25, rotation: 0, padding: [1.3, 3.2] },
-    rightEye: { x: 0.67, y: 0.38, width: 0.25, rotation: 0, padding: [1.3, 3.2] },
-    mouth: { x: 0.49, y: 0.67, width: 0.38, rotation: 0, padding: [1.15, 1.6] },
+    leftEye: { x: 0.33, y: 0.45, width: 0.25, rotation: 0, padding: [1.3, 3.2] },
+    rightEye: { x: 0.67, y: 0.45, width: 0.25, rotation: 0, padding: [1.3, 3.2] },
+    mouth: { x: 0.49, y: 0.71, width: 0.38, rotation: 0, padding: [1.15, 1.6] },
   },
   {
     id: "coconut",

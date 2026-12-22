@@ -31,8 +31,9 @@ Un fond peut porter le visage deux fois, comme le duo : ajouter `leftEye2`, `rig
 De vraies photos, sans IA, détourées par masque de couleur. Licence Pixabay : usage libre, crédit facultatif.
 
 - Mangue : [PublicDomainPictures, 2014](https://pixabay.com/photos/mango-fruit-round-tropical-ripe-315999/) (Canon EOS 400D)
+- Feuille de manguier : [tamanna_rumee, 2021](https://pixabay.com/photos/fruit-mango-organic-tropical-6793350/) (Canon EOS 100D)
 - Coco : [Pudelinchen, 2018](https://pixabay.com/photos/coconut-fruit-palm-fruit-tropical-3528726/) (Panasonic DMC-TZ81)
-- Duo : montage de ces deux photos
+- Duo : montage de ces photos
 
 ## Déploiement
 
