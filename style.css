@@ -1,9 +1,8 @@
 :root {
-  --encre: #1d1209;
-  --papier: #fff6e0;
-  --mangue: #ffb52e;
-  --coco: #7a4a28;
-  --vert: #2bb5a8;
+  --ink: #1d1209;
+  --paper: #fff6e0;
+  --mango: #ffb52e;
+  --coconut: #7a4a28;
 }
 
 * { box-sizing: border-box; }
@@ -11,8 +10,8 @@
 html, body {
   margin: 0;
   min-height: 100%;
-  background: var(--papier);
-  color: var(--encre);
+  background: var(--paper);
+  color: var(--ink);
   font-family: "Chalkboard SE", "Comic Neue", "Marker Felt", "Trebuchet MS", sans-serif;
 }
 
@@ -33,7 +32,7 @@ header h1 {
   letter-spacing: 0.02em;
 }
 .mango { color: #e0700f; }
-.coco { color: var(--coco); }
+.coconut { color: var(--coconut); }
 
 main {
   width: 100%;
@@ -45,32 +44,32 @@ main {
 
 .scene {
   position: relative;
-  border: 4px solid var(--encre);
+  border: 4px solid var(--ink);
   border-radius: 6px 14px 8px 18px;
-  box-shadow: 6px 7px 0 var(--encre);
+  box-shadow: 6px 7px 0 var(--ink);
   background: #222;
   overflow: hidden;
   transform: rotate(0.6deg);
 }
 
-#sortie {
+#output {
   display: block;
   width: 100%;
   height: auto;
 }
 
-/* Petit retour caméra pour viser */
+/* Small camera preview, to aim */
 #video {
   position: absolute;
   right: 8px;
   bottom: 8px;
   width: 24%;
-  border: 3px solid var(--papier);
+  border: 3px solid var(--paper);
   border-radius: 6px;
   transform: scaleX(-1);
   background: #000;
 }
-#video.cache { display: none; }
+#video.hidden { display: none; }
 
 .message {
   position: absolute;
@@ -79,8 +78,8 @@ main {
   transform: translateX(-50%) rotate(-1.5deg);
   margin: 0;
   padding: 6px 12px;
-  background: var(--papier);
-  border: 3px solid var(--encre);
+  background: var(--paper);
+  border: 3px solid var(--ink);
   border-radius: 4px;
   font-size: 0.95rem;
   max-width: 90%;
@@ -88,43 +87,41 @@ main {
 }
 .message:empty { display: none; }
 
-.boutons {
+.buttons {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
 
-button, .bouton {
+button, .button {
   font: inherit;
   font-size: 1.05rem;
   padding: 12px 10px;
-  border: 3px solid var(--encre);
+  border: 3px solid var(--ink);
   border-radius: 10px 4px 12px 6px;
   background: #fff;
-  color: var(--encre);
-  box-shadow: 3px 4px 0 var(--encre);
+  color: var(--ink);
+  box-shadow: 3px 4px 0 var(--ink);
   cursor: pointer;
   text-align: center;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-button:nth-child(2n), .bouton { transform: rotate(-0.8deg); }
-button:active, .bouton:active { transform: translate(2px, 3px); box-shadow: 1px 1px 0 var(--encre); }
+button:nth-child(2n), .button { transform: rotate(-0.8deg); }
+button:active, .button:active { transform: translate(2px, 3px); box-shadow: 1px 1px 0 var(--ink); }
 button:disabled { opacity: 0.5; cursor: wait; }
-button.principal { background: var(--mangue); grid-column: 1 / -1; }
+button.primary { background: var(--mango); grid-column: 1 / -1; }
 button[hidden] { display: none; }
 
-.vie-privee {
+.privacy {
   margin: 0;
   font-size: 0.85rem;
   text-align: center;
   opacity: 0.75;
 }
 
-#btn-webcam:not([hidden]) ~ .bouton { grid-column: 1 / -1; }
-
 button.video { background: #ff6b5b; }
-button.video.en-cours { background: var(--encre); color: var(--papier); }
+button.video.recording { background: var(--ink); color: var(--paper); }
 
 .rec {
   position: absolute;
@@ -137,7 +134,27 @@ button.video.en-cours { background: var(--encre); color: var(--papier); }
   border-radius: 4px;
   font-weight: bold;
   font-size: 0.9rem;
-  animation: clignote 1s steps(2) infinite;
+  animation: blink 1s steps(2) infinite;
 }
 .rec[hidden] { display: none; }
-@keyframes clignote { 50% { opacity: 0.55; } }
+@keyframes blink { 50% { opacity: 0.55; } }
+
+#btn-webcam { grid-column: 1 / -1; }
+button[aria-pressed="true"] { background: #ff4fb0; color: #fff; }
+
+.placement {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  border: 3px dashed var(--ink);
+  border-radius: 8px;
+  background: #ffe3f3;
+}
+.placement[hidden] { display: none; }
+.placement p { flex-basis: 100%; margin: 0; font-size: 0.9rem; }
+.placement button { flex: 1 1 auto; font-size: 0.95rem; padding: 8px; }
+
+#output.placing { touch-action: none; cursor: grab; }
+#output.placing:active { cursor: grabbing; }
