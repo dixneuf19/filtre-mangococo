@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Têtes à Mango Coco</title>
+  <meta name="description" content="Tes vrais yeux et ta vraie bouche sur une mangue ou une coco. Tout se passe dans ton navigateur.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Têtes à <span class="mango">Mango</span> <span class="coco">Coco</span></h1>
+  </header>
+
+  <main>
+    <div class="scene">
+      <canvas id="sortie" aria-label="Résultat du filtre"></canvas>
+      <video id="video" class="cache" playsinline muted></video>
+      <p id="message" class="message">Chargement du détecteur de visage…</p>
+      <p id="rec" class="rec" hidden>● REC <span id="rec-temps">0:00</span></p>
+    </div>
+
+    <nav class="boutons">
+      <button id="btn-fruit" type="button">🥥 Passer à la coco</button>
+      <button id="btn-webcam" type="button" hidden>📷 Webcam</button>
+      <label class="bouton" for="fichier">🖼️ Importer une photo</label>
+      <input id="fichier" type="file" accept="image/*" hidden>
+      <button id="btn-enregistrer" type="button" class="principal">📸 Enregistrer l'image</button>
+      <button id="btn-video" type="button" class="principal video">🎬 Filmer avec le son</button>
+    </nav>
+
+    <p class="vie-privee">Rien ne quitte ton appareil : la webcam, le micro et les photos sont traités dans le navigateur.</p>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
