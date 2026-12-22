@@ -22,7 +22,7 @@ Puis ouvrir http://localhost:8765. La webcam marche sur `localhost` sans HTTPS ;
 
 ## Régler les fruits
 
-Tout est dans [`config.js`](config.js) : position, taille et rotation des yeux et de la bouche pour chaque fruit, plus le style des découpes. Ajouter `?reperes` à l'URL affiche une croix rose là où chaque morceau est centré.
+Tout est dans [`config.js`](config.js) : position, taille et rotation des yeux et de la bouche pour chaque fruit, plus le style des découpes. Ajouter `?markers` à l'URL affiche une croix rose là où chaque morceau est centré.
 
 Les fruits de `assets/` sont des dessins provisoires : remplacer par de vraies photos (les vôtres, ou Pexels / Pixabay) et changer `image` dans la config.
 

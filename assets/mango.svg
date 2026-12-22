@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1250" viewBox="0 0 1000 1250">
   <defs>
-    <radialGradient id="peau" cx="38%" cy="35%" r="75%">
+    <radialGradient id="skin" cx="38%" cy="35%" r="75%">
       <stop offset="0" stop-color="#ffe27a"/>
       <stop offset="0.35" stop-color="#ffb52e"/>
       <stop offset="0.7" stop-color="#f0702a"/>
       <stop offset="1" stop-color="#9e3a1c"/>
     </radialGradient>
-    <radialGradient id="vert" cx="85%" cy="15%" r="55%">
+    <radialGradient id="green" cx="85%" cy="15%" r="55%">
       <stop offset="0" stop-color="#7fae3a" stop-opacity="0.85"/>
       <stop offset="1" stop-color="#7fae3a" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="reflet" cx="50%" cy="50%" r="50%">
+    <radialGradient id="highlight" cx="50%" cy="50%" r="50%">
       <stop offset="0" stop-color="#fff" stop-opacity="0.55"/>
       <stop offset="1" stop-color="#fff" stop-opacity="0"/>
     </radialGradient>
@@ -24,14 +24,14 @@
   <path d="M515 120 C 620 30, 780 40, 860 110 C 760 170, 610 180, 515 120 Z" fill="#3f7d2c"/>
   <path d="M520 120 C 640 100, 760 100, 855 112" stroke="#2a5a1c" stroke-width="6" fill="none"/>
   <g id="fruit">
-    <path id="forme" d="M510 140
+    <path id="shape" d="M510 140
       C 760 130, 900 340, 900 620
       C 900 900, 760 1180, 470 1200
       C 220 1215, 90 1010, 110 770
       C 125 560, 230 450, 300 330
-      C 360 220, 410 145, 510 140 Z" fill="url(#peau)"/>
-    <use href="#forme" fill="url(#vert)"/>
-    <use href="#forme" filter="url(#grain)"/>
-    <ellipse cx="380" cy="420" rx="120" ry="190" transform="rotate(25 380 420)" fill="url(#reflet)"/>
+      C 360 220, 410 145, 510 140 Z" fill="url(#skin)"/>
+    <use href="#shape" fill="url(#green)"/>
+    <use href="#shape" filter="url(#grain)"/>
+    <ellipse cx="380" cy="420" rx="120" ry="190" transform="rotate(25 380 420)" fill="url(#highlight)"/>
   </g>
 </svg>

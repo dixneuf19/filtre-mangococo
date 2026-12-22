@@ -9,38 +9,38 @@
 </head>
 <body>
   <header>
-    <h1>Têtes à <span class="mango">Mango</span> <span class="coco">Coco</span></h1>
+    <h1>Têtes à <span class="mango">Mango</span> <span class="coconut">Coco</span></h1>
   </header>
 
   <main>
     <div class="scene">
-      <canvas id="sortie" aria-label="Résultat du filtre"></canvas>
-      <video id="video" class="cache" playsinline muted></video>
+      <canvas id="output" aria-label="Résultat du filtre"></canvas>
+      <video id="video" class="hidden" playsinline muted></video>
       <p id="message" class="message">Chargement du détecteur de visage…</p>
-      <p id="rec" class="rec" hidden>● REC <span id="rec-temps">0:00</span></p>
+      <p id="rec" class="rec" hidden>● REC <span id="rec-time">0:00</span></p>
     </div>
 
-    <nav class="boutons">
+    <nav class="buttons">
       <button id="btn-fruit" type="button">🥥 Passer à la coco</button>
-      <button id="btn-placer" type="button" aria-pressed="false">✋ Placer yeux et bouche</button>
-      <label class="bouton" for="fichier">🙂 Visage depuis une photo</label>
-      <input id="fichier" type="file" accept="image/*" hidden>
-      <label class="bouton" for="fichier-fond">🍍 Mon propre fond</label>
-      <input id="fichier-fond" type="file" accept="image/*" hidden>
+      <button id="btn-place" type="button" aria-pressed="false">✋ Placer yeux et bouche</button>
+      <label class="button" for="face-file">🙂 Visage depuis une photo</label>
+      <input id="face-file" type="file" accept="image/*" hidden>
+      <label class="button" for="background-file">🍍 Mon propre fond</label>
+      <input id="background-file" type="file" accept="image/*" hidden>
       <button id="btn-webcam" type="button" hidden>📷 Revenir à la webcam</button>
 
-      <div id="edition" class="edition" hidden>
+      <div id="placement" class="placement" hidden>
         <p>Glisse un morceau pour le déplacer, tire la poignée rose pour l'agrandir ou le tourner.</p>
-        <button id="btn-reinitialiser" type="button">↺ Remettre à zéro</button>
-        <button id="btn-copier" type="button">📋 Copier les réglages</button>
-        <button id="btn-retirer-fond" type="button" hidden>🗑️ Retirer mon fond</button>
+        <button id="btn-reset" type="button">↺ Remettre à zéro</button>
+        <button id="btn-copy" type="button">📋 Copier les réglages</button>
+        <button id="btn-remove-background" type="button" hidden>🗑️ Retirer mon fond</button>
       </div>
 
-      <button id="btn-enregistrer" type="button" class="principal">📸 Enregistrer l'image</button>
-      <button id="btn-video" type="button" class="principal video">🎬 Filmer avec le son</button>
+      <button id="btn-save" type="button" class="primary">📸 Enregistrer l'image</button>
+      <button id="btn-video" type="button" class="primary video">🎬 Filmer avec le son</button>
     </nav>
 
-    <p class="vie-privee">Rien ne quitte ton appareil : la webcam, le micro et les photos sont traités dans le navigateur.</p>
+    <p class="privacy">Rien ne quitte ton appareil : la webcam, le micro et les photos sont traités dans le navigateur.</p>
   </main>
 
   <script type="module" src="app.js"></script>

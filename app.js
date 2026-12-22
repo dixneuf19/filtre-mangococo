@@ -1,85 +1,85 @@
 import { FaceLandmarker, FilesetResolver } from "./vendor/mediapipe/vision_bundle.mjs";
 import { FRUITS, STYLE } from "./config.js";
 
-// Indices du maillage MediaPipe Face Landmarker (478 points).
-// "Droit" et "gauche" sont ceux de la personne filmée.
-const OEIL_DROIT = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246];
-const OEIL_GAUCHE = [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398];
-const LEVRES = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
+// MediaPipe Face Landmarker mesh indices (478 points).
+// "Right" and "left" are the filmed person's own.
+const RIGHT_EYE = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246];
+const LEFT_EYE = [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398];
+const LIPS = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
 
-// Taille au repos d'un morceau, par rapport à l'écart entre les deux yeux
-const TAILLE_REPOS = { oeil: 0.48, bouche: 0.8 };
-const RAPPORT_SORTIE = 5 / 4; // portrait façon Insta, 1080 x 1350
+// Resting size of a piece, relative to the distance between the eyes
+const REST_SIZE = { eye: 0.48, mouth: 0.8 };
+const OUTPUT_RATIO = 5 / 4; // Insta-style portrait, 1080 x 1350
 
-// Les trois morceaux, avec la hauteur de leur cadre de placement (par rapport à la largeur)
-const MORCEAUX = [
-  { cle: "bouche", taille: TAILLE_REPOS.bouche, hauteur: 0.45, graine: 3 },
-  { cle: "oeilGauche", taille: TAILLE_REPOS.oeil, hauteur: 0.5, graine: 1 },
-  { cle: "oeilDroit", taille: TAILLE_REPOS.oeil, hauteur: 0.5, graine: 2 },
+// The three pieces, with the height of their placement outline (relative to its width)
+const PIECES = [
+  { key: "mouth", restSize: REST_SIZE.mouth, outlineHeight: 0.45, seed: 3 },
+  { key: "leftEye", restSize: REST_SIZE.eye, outlineHeight: 0.5, seed: 1 },
+  { key: "rightEye", restSize: REST_SIZE.eye, outlineHeight: 0.5, seed: 2 },
 ];
-const CLE_REGLAGES = "mangococo-reglages";
-const CLE_FOND = "mangococo-fond";
+const PLACEMENTS_KEY = "mangococo-placements";
+const BACKGROUND_KEY = "mangococo-background";
 
 const $ = (id) => document.getElementById(id);
-const canvas = $("sortie");
+const canvas = $("output");
 const ctx = canvas.getContext("2d");
 const video = $("video");
 const message = $("message");
 const btnFruit = $("btn-fruit");
 const btnWebcam = $("btn-webcam");
-const btnEnregistrer = $("btn-enregistrer");
-const fichier = $("fichier");
+const btnSave = $("btn-save");
+const faceFile = $("face-file");
 const btnVideo = $("btn-video");
 const rec = $("rec");
-const recTemps = $("rec-temps");
-const btnPlacer = $("btn-placer");
-const fichierFond = $("fichier-fond");
-const edition = $("edition");
-const btnReinitialiser = $("btn-reinitialiser");
-const btnCopier = $("btn-copier");
-const btnRetirerFond = $("btn-retirer-fond");
-const reperes = new URLSearchParams(location.search).has("reperes");
+const recTime = $("rec-time");
+const btnPlace = $("btn-place");
+const backgroundFile = $("background-file");
+const placementPanel = $("placement");
+const btnReset = $("btn-reset");
+const btnCopy = $("btn-copy");
+const btnRemoveBackground = $("btn-remove-background");
+const showMarkers = new URLSearchParams(location.search).has("markers");
 
-const etat = {
-  detecteur: null,
-  mode: "webcam", // ou "photo"
-  source: null, // HTMLVideoElement ou HTMLImageElement
-  flux: null,
-  points: null, // points lissés, en pixels de la source
-  dernierTemps: -1,
-  fruit: 0,
-  fonds: [...FRUITS], // les fruits, plus le fond perso s'il y en a un
+const state = {
+  detector: null,
+  mode: "webcam", // or "photo"
+  source: null, // HTMLVideoElement or HTMLImageElement
+  stream: null,
+  points: null, // smoothed landmarks, in source pixels
+  lastVideoTime: -1,
+  backgroundIndex: 0,
+  backgrounds: [...FRUITS], // the fruits, plus the custom background if there is one
   images: new Map(),
-  reglages: lireStockage(CLE_REGLAGES) ?? {}, // déplacements faits à la main, par fond
-  edition: false,
-  selection: null, // clé du morceau sélectionné en mode placement
-  glisse: null,
-  rect: null, // où le fond est dessiné, en pixels du canvas
+  placements: readStorage(PLACEMENTS_KEY) ?? {}, // hand-made placements, per background
+  placing: false,
+  selected: null, // key of the selected piece in placement mode
+  drag: null,
+  rect: null, // where the background is drawn, in canvas pixels
 };
 
-canvas.width = STYLE.largeurMax;
-canvas.height = Math.round(STYLE.largeurMax * RAPPORT_SORTIE);
+canvas.width = STYLE.maxWidth;
+canvas.height = Math.round(STYLE.maxWidth * OUTPUT_RATIO);
 
-function dire(texte) {
-  message.textContent = texte;
+function say(text) {
+  message.textContent = text;
 }
 
-// Bruit stable par point, pour que les coups de ciseaux ne tremblent pas
-function bruit(seed) {
+// Stable per-point noise, so the scissor cuts don't flicker
+function noise(seed) {
   const x = Math.sin(seed * 12.9898) * 43758.5453;
   return (x - Math.floor(x)) * 2 - 1;
 }
 
-function chargerImage(src) {
+function loadImage(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`Image introuvable : ${src}`));
+    img.onerror = () => reject(new Error(`Image not found: ${src}`));
     img.src = src;
   });
 }
 
-async function creerDetecteur() {
+async function createDetector() {
   const fileset = await FilesetResolver.forVisionTasks("vendor/mediapipe/wasm");
   const options = (delegate) => ({
     baseOptions: { modelAssetPath: "vendor/mediapipe/models/face_landmarker.task", delegate },
@@ -89,176 +89,175 @@ async function creerDetecteur() {
   try {
     return await FaceLandmarker.createFromOptions(fileset, options("GPU"));
   } catch (e) {
-    console.warn("GPU indisponible, passage au CPU", e);
+    console.warn("GPU unavailable, falling back to CPU", e);
     return await FaceLandmarker.createFromOptions(fileset, options("CPU"));
   }
 }
 
-function dimensionsSource(source) {
+function sourceSize(source) {
   return source instanceof HTMLVideoElement
     ? [source.videoWidth, source.videoHeight]
     : [source.naturalWidth, source.naturalHeight];
 }
 
-function retenirPoints(landmarks, lisser) {
+function keepPoints(landmarks, smooth) {
   if (!landmarks) {
-    etat.points = null;
+    state.points = null;
     return;
   }
-  const [w, h] = dimensionsSource(etat.source);
-  const a = lisser && etat.points ? STYLE.lissage : 0;
-  const neufs = landmarks.map((p, i) => {
+  const [w, h] = sourceSize(state.source);
+  const a = smooth && state.points ? STYLE.smoothing : 0;
+  state.points = landmarks.map((p, i) => {
     const x = p.x * w;
     const y = p.y * h;
     if (!a) return { x, y };
-    const ancien = etat.points[i];
-    return { x: ancien.x * a + x * (1 - a), y: ancien.y * a + y * (1 - a) };
+    const previous = state.points[i];
+    return { x: previous.x * a + x * (1 - a), y: previous.y * a + y * (1 - a) };
   });
-  etat.points = neufs;
 }
 
-// ---------- Sources : webcam et photo ----------
+// ---------- Sources: webcam and photo ----------
 
-async function demarrerWebcam() {
+async function startWebcam() {
   if (!navigator.mediaDevices?.getUserMedia) {
-    dire("Webcam indisponible ici (il faut du HTTPS). Importe une photo.");
+    say("Webcam indisponible ici (il faut du HTTPS). Importe une photo.");
     return;
   }
-  dire("Autorise la webcam…");
+  say("Autorise la webcam…");
   try {
-    etat.flux = await navigator.mediaDevices.getUserMedia({
+    state.stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
       audio: false,
     });
   } catch (e) {
     console.warn(e);
-    dire("Webcam refusée ou absente. Importe une photo à la place.");
+    say("Webcam refusée ou absente. Importe une photo à la place.");
     return;
   }
-  video.srcObject = etat.flux;
+  video.srcObject = state.stream;
   await video.play();
-  if (etat.detecteur) await etat.detecteur.setOptions({ runningMode: "VIDEO" });
-  etat.mode = "webcam";
-  etat.source = video;
-  etat.points = null;
-  etat.dernierTemps = -1;
-  video.classList.remove("cache");
+  if (state.detector) await state.detector.setOptions({ runningMode: "VIDEO" });
+  state.mode = "webcam";
+  state.source = video;
+  state.points = null;
+  state.lastVideoTime = -1;
+  video.classList.remove("hidden");
   btnWebcam.hidden = true;
-  dire("");
+  say("");
 }
 
-function arreterWebcam() {
-  etat.flux?.getTracks().forEach((t) => t.stop());
-  etat.flux = null;
+function stopWebcam() {
+  state.stream?.getTracks().forEach((t) => t.stop());
+  state.stream = null;
   video.srcObject = null;
-  video.classList.add("cache");
+  video.classList.add("hidden");
 }
 
-async function utiliserPhoto(file) {
+async function useFacePhoto(file) {
   const url = URL.createObjectURL(file);
   let img;
   try {
-    img = await chargerImage(url);
+    img = await loadImage(url);
   } catch {
-    dire("Impossible de lire cette image.");
+    say("Impossible de lire cette image.");
     return;
   } finally {
     URL.revokeObjectURL(url);
   }
-  arreterWebcam();
-  etat.mode = "photo";
-  etat.source = img;
+  stopWebcam();
+  state.mode = "photo";
+  state.source = img;
   btnWebcam.hidden = false;
-  await detecterPhoto();
+  await detectPhoto();
 }
 
-async function detecterPhoto() {
-  if (!etat.detecteur || etat.mode !== "photo") return;
-  await etat.detecteur.setOptions({ runningMode: "IMAGE" });
-  const res = etat.detecteur.detect(etat.source);
-  retenirPoints(res.faceLandmarks[0], false);
-  dire(etat.points ? "" : "Pas de visage trouvé sur cette photo.");
+async function detectPhoto() {
+  if (!state.detector || state.mode !== "photo") return;
+  await state.detector.setOptions({ runningMode: "IMAGE" });
+  const result = state.detector.detect(state.source);
+  keepPoints(result.faceLandmarks[0], false);
+  say(state.points ? "" : "Pas de visage trouvé sur cette photo.");
 }
 
-// ---------- Dessin ----------
+// ---------- Drawing ----------
 
-function centre(indices) {
+function center(indices) {
   let x = 0;
   let y = 0;
   for (const i of indices) {
-    x += etat.points[i].x;
-    y += etat.points[i].y;
+    x += state.points[i].x;
+    y += state.points[i].y;
   }
   return { x: x / indices.length, y: y / indices.length };
 }
 
-// Un fruit tient dans le cadre avec une marge, une photo perso remplit tout le cadre
-function rectangleFruit(img, couvrir) {
-  const marge = couvrir ? 0 : 0.04;
-  const W = canvas.width * (1 - 2 * marge);
-  const H = canvas.height * (1 - 2 * marge);
-  const echelle = (couvrir ? Math.max : Math.min)(W / img.naturalWidth, H / img.naturalHeight);
-  const w = img.naturalWidth * echelle;
-  const h = img.naturalHeight * echelle;
+// A fruit fits in the frame with a margin, a custom photo fills the whole frame
+function backgroundRect(img, cover) {
+  const margin = cover ? 0 : 0.04;
+  const W = canvas.width * (1 - 2 * margin);
+  const H = canvas.height * (1 - 2 * margin);
+  const scale = (cover ? Math.max : Math.min)(W / img.naturalWidth, H / img.naturalHeight);
+  const w = img.naturalWidth * scale;
+  const h = img.naturalHeight * scale;
   return { x: (canvas.width - w) / 2, y: (canvas.height - h) / 2, w, h };
 }
 
-// Colle un morceau de visage (oeil ou bouche) sur le fruit.
-function collerMorceau({ indices, reglage, rect, inclinaison, ecartYeux, miroir, taille, graine }) {
-  const c = centre(indices);
-  const cos = Math.cos(-inclinaison);
-  const sin = Math.sin(-inclinaison);
-  const [mx, my] = reglage.marge ?? [1, 1];
+// Pastes one face piece (eye or mouth) onto the background.
+function pastePiece({ indices, placement, rect, tilt, eyeDistance, mirror, restSize, seed }) {
+  const c = center(indices);
+  const cos = Math.cos(-tilt);
+  const sin = Math.sin(-tilt);
+  const [px, py] = placement.padding ?? [1, 1];
 
-  // Contour dans un repère local, tête redressée, centré sur le morceau
-  const contour = indices.map((i, k) => {
-    const dx = etat.points[i].x - c.x;
-    const dy = etat.points[i].y - c.y;
-    const j = 1 + STYLE.ciseaux * bruit(graine * 100 + k);
+  // Outline in a local frame, head straightened, centered on the piece
+  const outline = indices.map((i, k) => {
+    const dx = state.points[i].x - c.x;
+    const dy = state.points[i].y - c.y;
+    const jag = 1 + STYLE.scissors * noise(seed * 100 + k);
     return {
-      x: (dx * cos - dy * sin) * mx * j,
-      y: (dx * sin + dy * cos) * my * j,
+      x: (dx * cos - dy * sin) * px * jag,
+      y: (dx * sin + dy * cos) * py * jag,
     };
   });
 
-  const s = (reglage.largeur * rect.w) / (taille * ecartYeux);
-  const inclinaisonEcran = miroir ? -inclinaison : inclinaison;
-  const rotation = (reglage.rotation * Math.PI) / 180 + (STYLE.suivreTete ? inclinaisonEcran : 0);
+  const s = (placement.width * rect.w) / (restSize * eyeDistance);
+  const screenTilt = mirror ? -tilt : tilt;
+  const rotation = (placement.rotation * Math.PI) / 180 + (STYLE.followHead ? screenTilt : 0);
 
-  const chemin = new Path2D();
-  contour.forEach((p, k) => (k ? chemin.lineTo(p.x, p.y) : chemin.moveTo(p.x, p.y)));
-  chemin.closePath();
+  const path = new Path2D();
+  outline.forEach((p, k) => (k ? path.lineTo(p.x, p.y) : path.moveTo(p.x, p.y)));
+  path.closePath();
 
   ctx.save();
-  ctx.translate(rect.x + reglage.x * rect.w, rect.y + reglage.y * rect.h);
+  ctx.translate(rect.x + placement.x * rect.w, rect.y + placement.y * rect.h);
   ctx.rotate(rotation);
-  ctx.scale(miroir ? -s : s, s);
+  ctx.scale(mirror ? -s : s, s);
 
-  // Bord blanc de découpe, avec une ombre de papier collé
+  // White cut border, with a glued-paper shadow
   ctx.save();
-  if (STYLE.ombre) {
+  if (STYLE.shadow) {
     ctx.shadowColor = "rgba(0,0,0,0.45)";
     ctx.shadowBlur = 10;
     ctx.shadowOffsetX = 5;
     ctx.shadowOffsetY = 7;
   }
-  ctx.fillStyle = STYLE.couleurBord;
-  ctx.strokeStyle = STYLE.couleurBord;
+  ctx.fillStyle = STYLE.borderColor;
+  ctx.strokeStyle = STYLE.borderColor;
   ctx.lineJoin = "miter";
-  ctx.lineWidth = (2 * STYLE.bord) / s;
-  ctx.stroke(chemin);
-  ctx.fill(chemin);
+  ctx.lineWidth = (2 * STYLE.border) / s;
+  ctx.stroke(path);
+  ctx.fill(path);
   ctx.restore();
 
-  // Les vrais pixels, découpés
-  ctx.clip(chemin);
-  ctx.rotate(-inclinaison);
+  // The real pixels, cut out
+  ctx.clip(path);
+  ctx.rotate(-tilt);
   ctx.translate(-c.x, -c.y);
-  ctx.drawImage(etat.source, 0, 0);
+  ctx.drawImage(state.source, 0, 0);
   ctx.restore();
 }
 
-function dessinerRepere(x, y) {
+function drawMarker(x, y) {
   ctx.save();
   ctx.strokeStyle = "#ff00aa";
   ctx.lineWidth = 3;
@@ -271,98 +270,102 @@ function dessinerRepere(x, y) {
   ctx.restore();
 }
 
-function fondActuel() {
-  return etat.fonds[etat.fruit];
+function currentBackground() {
+  return state.backgrounds[state.backgroundIndex];
 }
 
-// Réglage d'un morceau : celui fait à la main s'il existe, sinon celui de config.js
-function reglage(fruit, cle) {
-  return { ...fruit[cle], ...etat.reglages[fruit.id]?.[cle] };
+// A piece's placement: the hand-made one if any, otherwise the one from config.js
+function placementOf(background, key) {
+  return { ...background[key], ...state.placements[background.id]?.[key] };
 }
 
-function dessiner() {
-  const fruit = fondActuel();
-  const img = etat.images.get(fruit.id);
-  ctx.fillStyle = fruit.fond;
+function draw() {
+  const background = currentBackground();
+  const img = state.images.get(background.id);
+  ctx.fillStyle = background.background;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   if (!img) return;
-  const rect = rectangleFruit(img, fruit.perso);
-  etat.rect = rect;
+  const rect = backgroundRect(img, background.custom);
+  state.rect = rect;
   ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h);
 
-  if (etat.points && etat.source) {
-    const miroir = etat.mode === "webcam";
-    const droit = centre(OEIL_DROIT);
-    const gauche = centre(OEIL_GAUCHE);
-    const inclinaison = Math.atan2(gauche.y - droit.y, gauche.x - droit.x);
-    const ecartYeux = Math.hypot(gauche.x - droit.x, gauche.y - droit.y);
-    const commun = { rect, inclinaison, ecartYeux, miroir };
-    // En miroir, l'oeil gauche de la personne apparaît à gauche de l'écran
-    const [oeilEcranGauche, oeilEcranDroit] = miroir ? [OEIL_GAUCHE, OEIL_DROIT] : [OEIL_DROIT, OEIL_GAUCHE];
-    const indices = { bouche: LEVRES, oeilGauche: oeilEcranGauche, oeilDroit: oeilEcranDroit };
-    for (const m of MORCEAUX) {
-      collerMorceau({ ...commun, indices: indices[m.cle], reglage: reglage(fruit, m.cle), taille: m.taille, graine: m.graine });
+  if (state.points && state.source) {
+    const mirror = state.mode === "webcam";
+    const right = center(RIGHT_EYE);
+    const left = center(LEFT_EYE);
+    const tilt = Math.atan2(left.y - right.y, left.x - right.x);
+    const eyeDistance = Math.hypot(left.x - right.x, left.y - right.y);
+    const common = { rect, tilt, eyeDistance, mirror };
+    // Mirrored, the person's left eye shows on the left of the screen
+    const [screenLeftEye, screenRightEye] = mirror ? [LEFT_EYE, RIGHT_EYE] : [RIGHT_EYE, LEFT_EYE];
+    const indices = { mouth: LIPS, leftEye: screenLeftEye, rightEye: screenRightEye };
+    for (const piece of PIECES) {
+      pastePiece({
+        ...common,
+        indices: indices[piece.key],
+        placement: placementOf(background, piece.key),
+        restSize: piece.restSize,
+        seed: piece.seed,
+      });
     }
   }
 
-  if (etat.edition) dessinerCadres(fruit, rect);
-  if (reperes) {
-    for (const m of MORCEAUX) {
-      const r = reglage(fruit, m.cle);
-      dessinerRepere(rect.x + r.x * rect.w, rect.y + r.y * rect.h);
+  if (state.placing) drawOutlines(background, rect);
+  if (showMarkers) {
+    for (const piece of PIECES) {
+      const p = placementOf(background, piece.key);
+      drawMarker(rect.x + p.x * rect.w, rect.y + p.y * rect.h);
     }
   }
 }
 
-function boucle() {
-  if (etat.detecteur && etat.mode === "webcam" && video.readyState >= 2 && video.currentTime !== etat.dernierTemps) {
-    etat.dernierTemps = video.currentTime;
-    const res = etat.detecteur.detectForVideo(video, performance.now());
-    retenirPoints(res.faceLandmarks[0], true);
-    if (!message.textContent || message.dataset.visage) {
-      message.dataset.visage = etat.points ? "" : "1";
-      dire(etat.points ? "" : "Montre ton visage à la caméra 👀");
+function loop() {
+  if (state.detector && state.mode === "webcam" && video.readyState >= 2 && video.currentTime !== state.lastVideoTime) {
+    state.lastVideoTime = video.currentTime;
+    const result = state.detector.detectForVideo(video, performance.now());
+    keepPoints(result.faceLandmarks[0], true);
+    if (!message.textContent || message.dataset.noFace) {
+      message.dataset.noFace = state.points ? "" : "1";
+      say(state.points ? "" : "Montre ton visage à la caméra 👀");
     }
   }
-  dessiner();
-  requestAnimationFrame(boucle);
+  draw();
+  requestAnimationFrame(loop);
 }
 
-// ---------- Boutons ----------
+// ---------- Buttons ----------
 
-function majBoutonFruit() {
-  const suivant = etat.fonds[(etat.fruit + 1) % etat.fonds.length];
-  const nom = suivant.perso ? "ton fond" : `la ${suivant.nom.toLowerCase()}`;
-  btnFruit.textContent = `${suivant.emoji} Passer à ${nom}`;
-  btnFruit.hidden = etat.fonds.length < 2;
-  btnRetirerFond.hidden = !fondActuel().perso;
+function updateFruitButton() {
+  const next = state.backgrounds[(state.backgroundIndex + 1) % state.backgrounds.length];
+  const label = next.custom ? "ton fond" : `la ${next.name}`;
+  btnFruit.textContent = `${next.emoji} Passer à ${label}`;
+  btnRemoveBackground.hidden = !currentBackground().custom;
 }
 
-function choisirFond(index) {
-  etat.fruit = index;
-  etat.selection = null;
-  majBoutonFruit();
+function selectBackground(index) {
+  state.backgroundIndex = index;
+  state.selected = null;
+  updateFruitButton();
 }
 
-btnFruit.addEventListener("click", () => choisirFond((etat.fruit + 1) % etat.fonds.length));
+btnFruit.addEventListener("click", () => selectBackground((state.backgroundIndex + 1) % state.backgrounds.length));
 
-btnWebcam.addEventListener("click", () => demarrerWebcam());
+btnWebcam.addEventListener("click", () => startWebcam());
 
-fichier.addEventListener("change", () => {
-  const f = fichier.files?.[0];
-  if (f) utiliserPhoto(f);
-  fichier.value = "";
+faceFile.addEventListener("change", () => {
+  const file = faceFile.files?.[0];
+  if (file) useFacePhoto(file);
+  faceFile.value = "";
 });
 
-function nomFichier(extension) {
+function fileName(extension) {
   const date = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-  return `mango-coco-${fondActuel().id}-${date}.${extension}`;
+  return `mango-coco-${currentBackground().id}-${date}.${extension}`;
 }
 
-// Sur téléphone, ouvre le menu de partage (Enregistrer, Insta, WhatsApp…).
-// Ailleurs, télécharge le fichier.
-async function partagerOuTelecharger(blob, nom) {
-  const file = new File([blob], nom, { type: blob.type });
+// On a phone, opens the share sheet (save, Insta, WhatsApp…). Elsewhere, downloads the file.
+async function shareOrDownload(blob, name) {
+  const file = new File([blob], name, { type: blob.type });
   const mobile = matchMedia("(pointer: coarse)").matches;
   if (mobile && navigator.canShare?.({ files: [file] })) {
     try {
@@ -374,24 +377,24 @@ async function partagerOuTelecharger(blob, nom) {
   }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = nom;
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 }
 
-btnEnregistrer.addEventListener("click", () => {
-  // Pas de cadres de placement dans l'image
-  if (etat.edition) {
-    basculerEdition(false);
-    dessiner();
+btnSave.addEventListener("click", () => {
+  // Keep the placement outlines out of the image
+  if (state.placing) {
+    togglePlacing(false);
+    draw();
   }
-  canvas.toBlob((blob) => blob && partagerOuTelecharger(blob, nomFichier("png")), "image/png");
+  canvas.toBlob((blob) => blob && shareOrDownload(blob, fileName("png")), "image/png");
 });
 
-// ---------- Vidéo avec le son ----------
+// ---------- Video with sound ----------
 
-// MP4 d'abord : c'est ce qu'Instagram et les téléphones lisent partout.
-const FORMATS_VIDEO = [
+// MP4 first: it is what Instagram and phones play everywhere.
+const VIDEO_FORMATS = [
   ["video/mp4;codecs=avc1,mp4a.40.2", "mp4"],
   ["video/mp4", "mp4"],
   ["video/webm;codecs=vp9,opus", "webm"],
@@ -399,116 +402,115 @@ const FORMATS_VIDEO = [
   ["video/webm", "webm"],
 ];
 
-const tournage = { enregistreur: null, micro: null, morceaux: [], debut: 0, minuteur: null };
+const recording = { recorder: null, chunks: [], start: 0, timer: null };
 
-async function demarrerVideo() {
+async function startRecording() {
   if (!window.MediaRecorder || !canvas.captureStream) {
-    dire("Ce navigateur ne sait pas filmer. Essaie Chrome, Firefox ou Safari récent.");
+    say("Ce navigateur ne sait pas filmer. Essaie Chrome, Firefox ou Safari récent.");
     return;
   }
-  const format = FORMATS_VIDEO.find(([type]) => MediaRecorder.isTypeSupported(type));
+  const format = VIDEO_FORMATS.find(([type]) => MediaRecorder.isTypeSupported(type));
   if (!format) {
-    dire("Aucun format vidéo disponible dans ce navigateur.");
+    say("Aucun format vidéo disponible dans ce navigateur.");
     return;
   }
 
-  if (etat.edition) basculerEdition(false);
+  if (state.placing) togglePlacing(false);
   btnVideo.disabled = true;
+  let microphone = null;
   try {
-    // Réglages pour de la musique : pas de filtre anti-bruit qui mange les cuivres
-    tournage.micro = await navigator.mediaDevices.getUserMedia({
+    // Settings for music: no noise filters eating the brass
+    microphone = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       video: false,
     });
   } catch (e) {
     console.warn(e);
-    tournage.micro = null;
-    dire("Micro refusé : la vidéo sera muette.");
+    say("Micro refusé : la vidéo sera muette.");
   }
 
-  const flux = canvas.captureStream(30);
-  tournage.micro?.getAudioTracks().forEach((piste) => flux.addTrack(piste));
+  const stream = canvas.captureStream(30);
+  microphone?.getAudioTracks().forEach((track) => stream.addTrack(track));
 
   const [type, extension] = format;
-  const enregistreur = new MediaRecorder(flux, { mimeType: type, videoBitsPerSecond: STYLE.debitVideo });
-  tournage.enregistreur = enregistreur;
-  tournage.morceaux = [];
-  enregistreur.ondataavailable = (e) => e.data.size && tournage.morceaux.push(e.data);
-  enregistreur.onstop = () => {
-    flux.getTracks().forEach((piste) => piste.stop());
-    const blob = new Blob(tournage.morceaux, { type: type.split(";")[0] });
-    tournage.morceaux = [];
-    if (blob.size) partagerOuTelecharger(blob, nomFichier(extension));
+  const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: STYLE.videoBitrate });
+  recording.recorder = recorder;
+  recording.chunks = [];
+  recorder.ondataavailable = (e) => e.data.size && recording.chunks.push(e.data);
+  recorder.onstop = () => {
+    stream.getTracks().forEach((track) => track.stop());
+    const blob = new Blob(recording.chunks, { type: type.split(";")[0] });
+    recording.chunks = [];
+    if (blob.size) shareOrDownload(blob, fileName(extension));
   };
-  enregistreur.start(1000);
+  recorder.start(1000);
 
-  tournage.debut = performance.now();
-  tournage.minuteur = setInterval(majChrono, 250);
-  majChrono();
+  recording.start = performance.now();
+  recording.timer = setInterval(updateClock, 250);
+  updateClock();
   rec.hidden = false;
   btnVideo.textContent = "⏹️ Arrêter le film";
-  btnVideo.classList.add("en-cours");
+  btnVideo.classList.add("recording");
   btnVideo.disabled = false;
 }
 
-function arreterVideo() {
-  clearInterval(tournage.minuteur);
-  tournage.enregistreur?.state === "recording" && tournage.enregistreur.stop();
-  tournage.enregistreur = null;
-  tournage.micro = null;
+function stopRecording() {
+  clearInterval(recording.timer);
+  if (recording.recorder?.state === "recording") recording.recorder.stop();
+  recording.recorder = null;
   rec.hidden = true;
   btnVideo.textContent = "🎬 Filmer avec le son";
-  btnVideo.classList.remove("en-cours");
+  btnVideo.classList.remove("recording");
 }
 
-function majChrono() {
-  const secondes = Math.floor((performance.now() - tournage.debut) / 1000);
-  recTemps.textContent = `${Math.floor(secondes / 60)}:${String(secondes % 60).padStart(2, "0")}`;
-  if (secondes >= STYLE.dureeMaxVideo) arreterVideo();
+function updateClock() {
+  const seconds = Math.floor((performance.now() - recording.start) / 1000);
+  recTime.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  if (seconds >= STYLE.maxVideoSeconds) stopRecording();
 }
 
-btnVideo.addEventListener("click", () => (tournage.enregistreur ? arreterVideo() : demarrerVideo()));
+btnVideo.addEventListener("click", () => (recording.recorder ? stopRecording() : startRecording()));
 
-// ---------- Fond perso et placement à la main ----------
+// ---------- Custom background and hand placement ----------
 
-// Tout reste dans le navigateur (localStorage), rien n'est envoyé.
-function lireStockage(cle) {
+// Everything stays in the browser (localStorage), nothing is sent anywhere.
+function readStorage(key) {
   try {
-    return JSON.parse(localStorage.getItem(cle));
+    return JSON.parse(localStorage.getItem(key));
   } catch {
     return null;
   }
 }
 
-function ecrireStockage(cle, valeur) {
+function writeStorage(key, value) {
   try {
-    localStorage.setItem(cle, JSON.stringify(valeur));
+    localStorage.setItem(key, JSON.stringify(value));
     return true;
   } catch (e) {
-    console.warn("Stockage impossible", e);
+    console.warn("Could not save to localStorage", e);
     return false;
   }
 }
 
-async function ajouterFondPerso(dataUrl) {
-  const img = await chargerImage(dataUrl);
-  // Positions de départ : celles de la coco, à ajuster ensuite à la main
-  const modele = FRUITS.find((f) => f.id === "coco") ?? FRUITS[0];
-  const fond = { ...modele, id: "perso", nom: "Mon fond", emoji: "🍍", image: dataUrl, fond: "#000", perso: true };
-  etat.images.set("perso", img);
-  etat.fonds = [...FRUITS, fond];
-  return etat.fonds.length - 1;
+async function addCustomBackground(dataUrl) {
+  const img = await loadImage(dataUrl);
+  // Starting positions: the coconut's, to be adjusted by hand
+  const template = FRUITS.find((f) => f.id === "coconut") ?? FRUITS[0];
+  const background = { ...template, id: "custom", name: "mon fond", emoji: "🍍", image: dataUrl, background: "#000", custom: true };
+  state.images.set("custom", img);
+  state.backgrounds = [...FRUITS, background];
+  return state.backgrounds.length - 1;
 }
 
-// Réduit la photo pour qu'elle tienne dans le localStorage (quelques Mo au plus)
-async function reduirePhoto(file) {
+// Shrinks the photo so it fits in localStorage (a few MB at most)
+async function shrinkPhoto(file) {
   const url = URL.createObjectURL(file);
   try {
-    const img = await chargerImage(url);
-    const echelle = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const img = await loadImage(url);
+    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement("canvas");
-    c.width = Math.round(img.naturalWidth * echelle);
-    c.height = Math.round(img.naturalHeight * echelle);
+    c.width = Math.round(img.naturalWidth * scale);
+    c.height = Math.round(img.naturalHeight * scale);
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     return c.toDataURL("image/jpeg", 0.85);
   } finally {
@@ -516,98 +518,103 @@ async function reduirePhoto(file) {
   }
 }
 
-fichierFond.addEventListener("change", async () => {
-  const f = fichierFond.files?.[0];
-  fichierFond.value = "";
-  if (!f) return;
+backgroundFile.addEventListener("change", async () => {
+  const file = backgroundFile.files?.[0];
+  backgroundFile.value = "";
+  if (!file) return;
   let dataUrl;
   try {
-    dataUrl = await reduirePhoto(f);
+    dataUrl = await shrinkPhoto(file);
   } catch {
-    dire("Impossible de lire cette image.");
+    say("Impossible de lire cette image.");
     return;
   }
-  const index = await ajouterFondPerso(dataUrl);
-  const sauve = ecrireStockage(CLE_FOND, { image: dataUrl });
-  choisirFond(index);
-  basculerEdition(true);
-  dire(sauve ? "Place les yeux et la bouche sur ton fond ✋" : "Fond chargé, mais trop gros pour être gardé après rechargement.");
+  const index = await addCustomBackground(dataUrl);
+  const saved = writeStorage(BACKGROUND_KEY, { image: dataUrl });
+  selectBackground(index);
+  togglePlacing(true);
+  say(saved ? "Place les yeux et la bouche sur ton fond ✋" : "Fond chargé, mais trop gros pour être gardé après rechargement.");
 });
 
-btnRetirerFond.addEventListener("click", () => {
-  localStorage.removeItem(CLE_FOND);
-  delete etat.reglages.perso;
-  ecrireStockage(CLE_REGLAGES, etat.reglages);
-  etat.images.delete("perso");
-  etat.fonds = [...FRUITS];
-  choisirFond(0);
+btnRemoveBackground.addEventListener("click", () => {
+  localStorage.removeItem(BACKGROUND_KEY);
+  delete state.placements.custom;
+  writeStorage(PLACEMENTS_KEY, state.placements);
+  state.images.delete("custom");
+  state.backgrounds = [...FRUITS];
+  selectBackground(0);
 });
 
-function basculerEdition(actif = !etat.edition) {
-  etat.edition = actif;
-  etat.selection = null;
-  edition.hidden = !actif;
-  btnPlacer.setAttribute("aria-pressed", String(actif));
-  btnPlacer.textContent = actif ? "✅ Placement terminé" : "✋ Placer yeux et bouche";
-  canvas.classList.toggle("edition-active", actif);
+function togglePlacing(on = !state.placing) {
+  state.placing = on;
+  state.selected = null;
+  placementPanel.hidden = !on;
+  btnPlace.setAttribute("aria-pressed", String(on));
+  btnPlace.textContent = on ? "✅ Placement terminé" : "✋ Placer yeux et bouche";
+  canvas.classList.toggle("placing", on);
 }
 
-btnPlacer.addEventListener("click", () => basculerEdition());
+btnPlace.addEventListener("click", () => togglePlacing());
 
-btnReinitialiser.addEventListener("click", () => {
-  delete etat.reglages[fondActuel().id];
-  ecrireStockage(CLE_REGLAGES, etat.reglages);
+btnReset.addEventListener("click", () => {
+  delete state.placements[currentBackground().id];
+  writeStorage(PLACEMENTS_KEY, state.placements);
 });
 
-btnCopier.addEventListener("click", async () => {
-  const fruit = fondActuel();
-  const arrondi = (v) => Math.round(v * 1000) / 1000;
-  const lignes = MORCEAUX.map(({ cle }) => {
-    const r = reglage(fruit, cle);
-    return `    ${cle}: { x: ${arrondi(r.x)}, y: ${arrondi(r.y)}, largeur: ${arrondi(r.largeur)}, rotation: ${Math.round(r.rotation)}, marge: [${r.marge.join(", ")}] },`;
+btnCopy.addEventListener("click", async () => {
+  const background = currentBackground();
+  const round = (v) => Math.round(v * 1000) / 1000;
+  const lines = PIECES.map(({ key }) => {
+    const p = placementOf(background, key);
+    return `    ${key}: { x: ${round(p.x)}, y: ${round(p.y)}, width: ${round(p.width)}, rotation: ${Math.round(p.rotation)}, padding: [${p.padding.join(", ")}] },`;
   }).join("\n");
   try {
-    await navigator.clipboard.writeText(lignes);
-    dire("Réglages copiés : colle-les dans config.js 📋");
+    await navigator.clipboard.writeText(lines);
+    say("Réglages copiés : colle-les dans config.js 📋");
   } catch {
-    console.log(lignes);
-    dire("Copie impossible ici : les réglages sont dans la console.");
+    console.log(lines);
+    say("Copie impossible ici : les réglages sont dans la console.");
   }
 });
 
-// Géométrie d'un morceau sur le canvas : centre, demi-largeur, angle, poignée
-function geometrie(fruit, cle, rect) {
-  const r = reglage(fruit, cle);
-  const angle = (r.rotation * Math.PI) / 180;
-  // Le cadre suit la découpe visible, marge comprise
-  const demi = ((r.marge?.[0] ?? 1) * r.largeur * rect.w) / 2;
-  const cx = rect.x + r.x * rect.w;
-  const cy = rect.y + r.y * rect.h;
-  return { cx, cy, demi, angle, px: cx + Math.cos(angle) * demi, py: cy + Math.sin(angle) * demi };
+// A piece's geometry on the canvas: center, half width, angle, handle
+function geometry(background, key, rect) {
+  const p = placementOf(background, key);
+  const angle = (p.rotation * Math.PI) / 180;
+  // The outline follows the visible cut, padding included
+  const half = ((p.padding?.[0] ?? 1) * p.width * rect.w) / 2;
+  const cx = rect.x + p.x * rect.w;
+  const cy = rect.y + p.y * rect.h;
+  return { cx, cy, half, angle, hx: cx + Math.cos(angle) * half, hy: cy + Math.sin(angle) * half };
 }
 
-function dessinerCadres(fruit, rect) {
-  const pixel = canvas.width / canvas.getBoundingClientRect().width || 1;
-  for (const m of MORCEAUX) {
-    const g = geometrie(fruit, m.cle, rect);
-    const choisi = etat.selection === m.cle;
+// Canvas pixels per CSS pixel, so outlines and handles keep the same on-screen size
+function canvasPixel() {
+  return canvas.width / canvas.getBoundingClientRect().width || 1;
+}
+
+function drawOutlines(background, rect) {
+  const px = canvasPixel();
+  for (const piece of PIECES) {
+    const g = geometry(background, piece.key, rect);
+    const isSelected = state.selected === piece.key;
     ctx.save();
     ctx.translate(g.cx, g.cy);
     ctx.rotate(g.angle);
-    ctx.strokeStyle = choisi ? "#ff1f9a" : "rgba(255,255,255,0.9)";
-    ctx.lineWidth = 3 * pixel;
-    ctx.setLineDash(choisi ? [] : [10 * pixel, 8 * pixel]);
+    ctx.strokeStyle = isSelected ? "#ff1f9a" : "rgba(255,255,255,0.9)";
+    ctx.lineWidth = 3 * px;
+    ctx.setLineDash(isSelected ? [] : [10 * px, 8 * px]);
     ctx.beginPath();
-    ctx.ellipse(0, 0, g.demi, g.demi * m.hauteur, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, g.half, g.half * piece.outlineHeight, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
-    if (choisi) {
+    if (isSelected) {
       ctx.save();
       ctx.fillStyle = "#ff1f9a";
       ctx.strokeStyle = "#fff";
-      ctx.lineWidth = 3 * pixel;
+      ctx.lineWidth = 3 * px;
       ctx.beginPath();
-      ctx.arc(g.px, g.py, 14 * pixel, 0, Math.PI * 2);
+      ctx.arc(g.hx, g.hy, 14 * px, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
@@ -615,119 +622,117 @@ function dessinerCadres(fruit, rect) {
   }
 }
 
-function pointCanvas(e) {
+function canvasPoint(e) {
   const b = canvas.getBoundingClientRect();
   return { x: ((e.clientX - b.left) / b.width) * canvas.width, y: ((e.clientY - b.top) / b.height) * canvas.height };
 }
 
-function modifierReglage(cle, changements) {
-  const id = fondActuel().id;
-  etat.reglages[id] ??= {};
-  etat.reglages[id][cle] = { ...etat.reglages[id][cle], ...changements };
+function updatePlacement(key, changes) {
+  const id = currentBackground().id;
+  state.placements[id] ??= {};
+  state.placements[id][key] = { ...state.placements[id][key], ...changes };
 }
 
 canvas.addEventListener("pointerdown", (e) => {
-  if (!etat.edition || !etat.rect) return;
-  const p = pointCanvas(e);
-  const fruit = fondActuel();
-  const pixel = canvas.width / canvas.getBoundingClientRect().width;
+  if (!state.placing || !state.rect) return;
+  const p = canvasPoint(e);
+  const background = currentBackground();
+  const px = canvasPixel();
 
-  if (etat.selection) {
-    const g = geometrie(fruit, etat.selection, etat.rect);
-    if (Math.hypot(p.x - g.px, p.y - g.py) < 28 * pixel) {
-      etat.glisse = { type: "poignee", cle: etat.selection };
+  if (state.selected) {
+    const g = geometry(background, state.selected, state.rect);
+    if (Math.hypot(p.x - g.hx, p.y - g.hy) < 28 * px) {
+      state.drag = { type: "handle", key: state.selected };
       canvas.setPointerCapture(e.pointerId);
       return;
     }
   }
-  // Le morceau le plus haut d'abord (les yeux sont dessinés après la bouche)
-  const touche = [...MORCEAUX].reverse().find((m) => {
-    const g = geometrie(fruit, m.cle, etat.rect);
+  // Topmost piece first (the eyes are drawn after the mouth)
+  const hit = [...PIECES].reverse().find((piece) => {
+    const g = geometry(background, piece.key, state.rect);
     const cos = Math.cos(-g.angle);
     const sin = Math.sin(-g.angle);
     const dx = p.x - g.cx;
     const dy = p.y - g.cy;
-    const u = (dx * cos - dy * sin) / g.demi;
-    const v = (dx * sin + dy * cos) / Math.max(g.demi * m.hauteur, 20 * pixel);
+    const u = (dx * cos - dy * sin) / g.half;
+    const v = (dx * sin + dy * cos) / Math.max(g.half * piece.outlineHeight, 20 * px);
     return u * u + v * v <= 1.2;
   });
-  etat.selection = touche?.cle ?? null;
-  if (touche) {
-    const g = geometrie(fruit, touche.cle, etat.rect);
-    etat.glisse = { type: "deplacer", cle: touche.cle, dx: p.x - g.cx, dy: p.y - g.cy };
+  state.selected = hit?.key ?? null;
+  if (hit) {
+    const g = geometry(background, hit.key, state.rect);
+    state.drag = { type: "move", key: hit.key, dx: p.x - g.cx, dy: p.y - g.cy };
     canvas.setPointerCapture(e.pointerId);
   }
 });
 
 canvas.addEventListener("pointermove", (e) => {
-  const glisse = etat.glisse;
-  if (!glisse || !etat.rect) return;
-  const p = pointCanvas(e);
-  const rect = etat.rect;
-  if (glisse.type === "deplacer") {
-    modifierReglage(glisse.cle, {
-      x: (p.x - glisse.dx - rect.x) / rect.w,
-      y: (p.y - glisse.dy - rect.y) / rect.h,
+  const drag = state.drag;
+  if (!drag || !state.rect) return;
+  const p = canvasPoint(e);
+  const rect = state.rect;
+  if (drag.type === "move") {
+    updatePlacement(drag.key, {
+      x: (p.x - drag.dx - rect.x) / rect.w,
+      y: (p.y - drag.dy - rect.y) / rect.h,
     });
   } else {
-    const r = reglage(fondActuel(), glisse.cle);
-    const g = geometrie(fondActuel(), glisse.cle, rect);
+    const placement = placementOf(currentBackground(), drag.key);
+    const g = geometry(currentBackground(), drag.key, rect);
     const vx = p.x - g.cx;
     const vy = p.y - g.cy;
-    modifierReglage(glisse.cle, {
-      largeur: Math.min(1.5, Math.max(0.04, (2 * Math.hypot(vx, vy)) / ((r.marge?.[0] ?? 1) * rect.w))),
+    updatePlacement(drag.key, {
+      width: Math.min(1.5, Math.max(0.04, (2 * Math.hypot(vx, vy)) / ((placement.padding?.[0] ?? 1) * rect.w))),
       rotation: (Math.atan2(vy, vx) * 180) / Math.PI,
     });
   }
 });
 
-function finirGlisse() {
-  if (!etat.glisse) return;
-  etat.glisse = null;
-  ecrireStockage(CLE_REGLAGES, etat.reglages);
+function endDrag() {
+  if (!state.drag) return;
+  state.drag = null;
+  writeStorage(PLACEMENTS_KEY, state.placements);
 }
-canvas.addEventListener("pointerup", finirGlisse);
-canvas.addEventListener("pointercancel", finirGlisse);
+canvas.addEventListener("pointerup", endDrag);
+canvas.addEventListener("pointercancel", endDrag);
 
-// Molette : agrandir ou rétrécir le morceau sélectionné
+// Mouse wheel: grow or shrink the selected piece
 canvas.addEventListener(
   "wheel",
   (e) => {
-    if (!etat.edition || !etat.selection) return;
+    if (!state.placing || !state.selected) return;
     e.preventDefault();
-    const r = reglage(fondActuel(), etat.selection);
-    modifierReglage(etat.selection, { largeur: Math.min(1.5, Math.max(0.04, r.largeur * Math.exp(-e.deltaY * 0.001))) });
-    ecrireStockage(CLE_REGLAGES, etat.reglages);
+    const p = placementOf(currentBackground(), state.selected);
+    updatePlacement(state.selected, { width: Math.min(1.5, Math.max(0.04, p.width * Math.exp(-e.deltaY * 0.001))) });
+    writeStorage(PLACEMENTS_KEY, state.placements);
   },
   { passive: false },
 );
 
-// ---------- Démarrage ----------
+// ---------- Startup ----------
 
-async function demarrer() {
-  await Promise.all(
-    FRUITS.map(async (f) => etat.images.set(f.id, await chargerImage(f.image))),
-  );
-  const fondSauve = lireStockage(CLE_FOND);
-  if (fondSauve) {
+async function start() {
+  await Promise.all(FRUITS.map(async (f) => state.images.set(f.id, await loadImage(f.image))));
+  const savedBackground = readStorage(BACKGROUND_KEY);
+  if (savedBackground) {
     try {
-      await ajouterFondPerso(fondSauve.image);
+      await addCustomBackground(savedBackground.image);
     } catch {
-      localStorage.removeItem(CLE_FOND);
+      localStorage.removeItem(BACKGROUND_KEY);
     }
   }
-  majBoutonFruit();
-  requestAnimationFrame(boucle);
-  const webcam = demarrerWebcam();
+  updateFruitButton();
+  requestAnimationFrame(loop);
+  const webcam = startWebcam();
   try {
-    etat.detecteur = await creerDetecteur();
+    state.detector = await createDetector();
   } catch (e) {
     console.error(e);
-    dire("Le détecteur de visage n'a pas pu se charger.");
+    say("Le détecteur de visage n'a pas pu se charger.");
     return;
   }
   await webcam;
-  if (etat.mode === "photo") await detecterPhoto();
+  if (state.mode === "photo") await detectPhoto();
 }
 
-demarrer();
+start();
