@@ -59,6 +59,7 @@ const state = {
   placing: false,
   selected: null, // key of the selected piece in placement mode
   drag: null,
+  exporting: false, // a video is being converted
   rect: null, // where the background is drawn, in canvas pixels
 };
 
@@ -329,6 +330,11 @@ function draw() {
 }
 
 function loop() {
+  // Leave the phone's power to the video conversion
+  if (state.exporting) {
+    requestAnimationFrame(loop);
+    return;
+  }
   if (state.detector && state.mode === "webcam" && video.readyState >= 2 && video.currentTime !== state.lastVideoTime) {
     state.lastVideoTime = video.currentTime;
     const result = state.detector.detectForVideo(video, performance.now());
@@ -339,6 +345,7 @@ function loop() {
     }
   }
   draw();
+  copyToSmallCanvas();
   requestAnimationFrame(loop);
 }
 
@@ -410,7 +417,7 @@ const VIDEO_FORMATS = [
   ["video/webm", "webm"],
 ];
 
-const recording = { recorder: null, chunks: [], start: 0, timer: null };
+const recording = { recorder: null, chunks: [], start: 0, timer: null, smallCanvas: null };
 
 async function startRecording() {
   if (!window.MediaRecorder || !canvas.captureStream) {
@@ -438,10 +445,16 @@ async function startRecording() {
     say("Micro refusé : la vidéo sera muette.");
   }
 
-  const stream = canvas.captureStream(30);
+  const [type, extension] = format;
+  // Without a built-in encoder, film smaller: less work now and for the conversion
+  if (extension !== "mp4" && !("VideoEncoder" in window)) {
+    recording.smallCanvas = document.createElement("canvas");
+    [recording.smallCanvas.width, recording.smallCanvas.height] = STYLE.softwareVideoSize;
+    copyToSmallCanvas();
+  }
+  const stream = (recording.smallCanvas ?? canvas).captureStream(30);
   microphone?.getAudioTracks().forEach((track) => stream.addTrack(track));
 
-  const [type, extension] = format;
   const recorder = new MediaRecorder(stream, {
     mimeType: type,
     // WebM is re-encoded afterwards: record it in better quality to limit the loss
@@ -468,8 +481,14 @@ async function startRecording() {
   btnVideo.disabled = false;
 }
 
+function copyToSmallCanvas() {
+  const small = recording.smallCanvas;
+  small?.getContext("2d").drawImage(canvas, 0, 0, small.width, small.height);
+}
+
 async function exportVideo(blob, extension) {
   const name = fileName("mp4");
+  state.exporting = true;
   btnVideo.disabled = true;
   btnVideo.textContent = "⏳ Préparation de la vidéo…";
   try {
@@ -482,6 +501,7 @@ async function exportVideo(blob, extension) {
     if (extension !== "mp4") say("Conversion en MP4 impossible ici : la vidéo est en WebM.");
     await shareOrDownload(blob, name.replace(/mp4$/, extension));
   } finally {
+    state.exporting = false;
     btnVideo.textContent = "🎬 Filmer avec le son";
     btnVideo.disabled = false;
   }
@@ -491,6 +511,7 @@ function stopRecording() {
   clearInterval(recording.timer);
   if (recording.recorder?.state === "recording") recording.recorder.stop();
   recording.recorder = null;
+  recording.smallCanvas = null;
   rec.hidden = true;
   btnVideo.textContent = "🎬 Filmer avec le son";
   btnVideo.classList.remove("recording");

@@ -1,4 +1,5 @@
 import { STYLE } from "./config.js";
+import { toMp4InSoftware } from "./mp4-software.js";
 
 // Loaded only when filming: the libraries weigh about 2 MB.
 let library;
@@ -23,6 +24,10 @@ export async function toMp4(blob, onProgress) {
     if (audio && (await audio.getCodec()) !== "aac" && !(await mb.canEncodeAudio("aac"))) {
       const { registerAacEncoder } = await import("./vendor/mediabunny/mediabunny-aac-encoder.min.mjs");
       registerAacEncoder();
+    }
+    const video = await input.getPrimaryVideoTrack();
+    if ((await video?.getCodec()) !== "avc" && !(await mb.canEncodeVideo("avc"))) {
+      return await toMp4InSoftware(mb, input, blob, onProgress);
     }
     const conversion = await mb.Conversion.init({
       input,

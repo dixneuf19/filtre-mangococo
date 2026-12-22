@@ -66,4 +66,7 @@ export const STYLE = {
   // Bitrates, in bits per second: about 10 MB per minute of video
   videoBitrate: 1_200_000,
   audioBitrate: 128_000,
+  // Video size where the browser has no video encoder (Firefox on Android), in
+  // pixels, multiples of 16
+  softwareVideoSize: [720, 896],
 };

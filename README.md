@@ -44,3 +44,5 @@ GitHub Pages via `.github/workflows/deploy.yml`, à chaque push sur `main`, sur 
 `vendor/mediapipe/` contient `@mediapipe/tasks-vision` 1.5.0 (bundle ESM et WASM vision) et le modèle `face_landmarker.task` (float16/1), sous licence Apache 2.0 (voir `vendor/mediapipe/LICENSE`).
 
 `vendor/mediabunny/` contient `mediabunny` et `@mediabunny/aac-encoder` 1.66.8 (licence MPL 2.0), chargés seulement au moment de filmer. L'encodeur AAC vient de FFmpeg (LGPL 2.1, voir `vendor/mediabunny/licenses/`).
+
+Firefox sur Android n'a pas d'encodeur vidéo intégré. Là seulement, la conversion utilise le décodeur VP8 de `vendor/ogv/` (ogv.js 1.9.0, MIT, avec libvpx) et l'encodeur de `vendor/h264-mp4-encoder/` (1.0.12, MIT).
