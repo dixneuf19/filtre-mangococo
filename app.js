@@ -11,11 +11,15 @@ const LIPS = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 
 const REST_SIZE = { eye: 0.48, mouth: 0.8 };
 const OUTPUT_RATIO = 5 / 4; // Insta-style portrait, 1080 x 1350
 
-// The three pieces, with the height of their placement outline (relative to its width)
+// The pieces, with the height of their placement outline (relative to its width).
+// The "2" pieces repeat the face on a second fruit, for backgrounds that define them.
 const PIECES = [
-  { key: "mouth", restSize: REST_SIZE.mouth, outlineHeight: 0.45, seed: 3 },
-  { key: "leftEye", restSize: REST_SIZE.eye, outlineHeight: 0.5, seed: 1 },
-  { key: "rightEye", restSize: REST_SIZE.eye, outlineHeight: 0.5, seed: 2 },
+  { key: "mouth", feature: "mouth", restSize: REST_SIZE.mouth, outlineHeight: 0.45, seed: 3 },
+  { key: "leftEye", feature: "leftEye", restSize: REST_SIZE.eye, outlineHeight: 0.5, seed: 1 },
+  { key: "rightEye", feature: "rightEye", restSize: REST_SIZE.eye, outlineHeight: 0.5, seed: 2 },
+  { key: "mouth2", feature: "mouth", restSize: REST_SIZE.mouth, outlineHeight: 0.45, seed: 6 },
+  { key: "leftEye2", feature: "leftEye", restSize: REST_SIZE.eye, outlineHeight: 0.5, seed: 4 },
+  { key: "rightEye2", feature: "rightEye", restSize: REST_SIZE.eye, outlineHeight: 0.5, seed: 5 },
 ];
 const PLACEMENTS_KEY = "mangococo-placements";
 const BACKGROUND_KEY = "mangococo-background";
@@ -274,6 +278,10 @@ function currentBackground() {
   return state.backgrounds[state.backgroundIndex];
 }
 
+function piecesOf(background) {
+  return PIECES.filter((piece) => background[piece.key]);
+}
+
 // A piece's placement: the hand-made one if any, otherwise the one from config.js
 function placementOf(background, key) {
   return { ...background[key], ...state.placements[background.id]?.[key] };
@@ -299,10 +307,10 @@ function draw() {
     // Mirrored, the person's left eye shows on the left of the screen
     const [screenLeftEye, screenRightEye] = mirror ? [LEFT_EYE, RIGHT_EYE] : [RIGHT_EYE, LEFT_EYE];
     const indices = { mouth: LIPS, leftEye: screenLeftEye, rightEye: screenRightEye };
-    for (const piece of PIECES) {
+    for (const piece of piecesOf(background)) {
       pastePiece({
         ...common,
-        indices: indices[piece.key],
+        indices: indices[piece.feature],
         placement: placementOf(background, piece.key),
         restSize: piece.restSize,
         seed: piece.seed,
@@ -312,7 +320,7 @@ function draw() {
 
   if (state.placing) drawOutlines(background, rect);
   if (showMarkers) {
-    for (const piece of PIECES) {
+    for (const piece of piecesOf(background)) {
       const p = placementOf(background, piece.key);
       drawMarker(rect.x + p.x * rect.w, rect.y + p.y * rect.h);
     }
@@ -337,8 +345,7 @@ function loop() {
 
 function updateFruitButton() {
   const next = state.backgrounds[(state.backgroundIndex + 1) % state.backgrounds.length];
-  const label = next.custom ? "ton fond" : `la ${next.name}`;
-  btnFruit.textContent = `${next.emoji} Passer à ${label}`;
+  btnFruit.textContent = `${next.emoji} Passer ${next.switchLabel}`;
   btnRemoveBackground.hidden = !currentBackground().custom;
 }
 
@@ -496,7 +503,7 @@ async function addCustomBackground(dataUrl) {
   const img = await loadImage(dataUrl);
   // Starting positions: the coconut's, to be adjusted by hand
   const template = FRUITS.find((f) => f.id === "coconut") ?? FRUITS[0];
-  const background = { ...template, id: "custom", name: "mon fond", emoji: "🍍", image: dataUrl, background: "#000", custom: true };
+  const background = { ...template, id: "custom", switchLabel: "à ton fond", emoji: "🍍", image: dataUrl, background: "#000", custom: true };
   state.images.set("custom", img);
   state.backgrounds = [...FRUITS, background];
   return state.backgrounds.length - 1;
@@ -564,7 +571,7 @@ btnReset.addEventListener("click", () => {
 btnCopy.addEventListener("click", async () => {
   const background = currentBackground();
   const round = (v) => Math.round(v * 1000) / 1000;
-  const lines = PIECES.map(({ key }) => {
+  const lines = piecesOf(background).map(({ key }) => {
     const p = placementOf(background, key);
     return `    ${key}: { x: ${round(p.x)}, y: ${round(p.y)}, width: ${round(p.width)}, rotation: ${Math.round(p.rotation)}, padding: [${p.padding.join(", ")}] },`;
   }).join("\n");
@@ -595,7 +602,7 @@ function canvasPixel() {
 
 function drawOutlines(background, rect) {
   const px = canvasPixel();
-  for (const piece of PIECES) {
+  for (const piece of piecesOf(background)) {
     const g = geometry(background, piece.key, rect);
     const isSelected = state.selected === piece.key;
     ctx.save();
@@ -648,7 +655,7 @@ canvas.addEventListener("pointerdown", (e) => {
     }
   }
   // Topmost piece first (the eyes are drawn after the mouth)
-  const hit = [...PIECES].reverse().find((piece) => {
+  const hit = piecesOf(background).reverse().find((piece) => {
     const g = geometry(background, piece.key, state.rect);
     const cos = Math.cos(-g.angle);
     const sin = Math.sin(-g.angle);

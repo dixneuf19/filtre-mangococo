@@ -6,7 +6,7 @@ Tout tourne dans le navigateur (MediaPipe Face Landmarker, canvas). Aucune image
 
 ## Ce que ça fait
 
-- Webcam ou photo importée, mangue ou coco
+- Webcam ou photo importée, sur une mangue, une coco ou les deux
 - 📸 image PNG 1080 × 1350
 - 🍍 n'importe quelle photo comme fond, gardée dans le navigateur
 - ✋ placement à la main des yeux et de la bouche : glisser pour déplacer, poignée rose pour agrandir et tourner, molette pour la taille ; gardé par fond, « Copier les réglages » donne les lignes pour `config.js`
@@ -24,7 +24,16 @@ Puis ouvrir http://localhost:8765. La webcam marche sur `localhost` sans HTTPS ;
 
 Tout est dans [`config.js`](config.js) : position, taille et rotation des yeux et de la bouche pour chaque fruit, plus le style des découpes. Ajouter `?markers` à l'URL affiche une croix rose là où chaque morceau est centré.
 
-Les fruits de `assets/` sont des dessins provisoires : remplacer par de vraies photos (les vôtres, ou Pexels / Pixabay) et changer `image` dans la config.
+Un fond peut porter le visage deux fois, comme le duo : ajouter `leftEye2`, `rightEye2` et `mouth2`.
+
+## Photos des fruits
+
+De vraies photos, sans IA, détourées par masque de couleur. Licence Pixabay : usage libre, crédit facultatif.
+
+- Mangue : [PublicDomainPictures, 2014](https://pixabay.com/photos/mango-fruit-round-tropical-ripe-315999/) (Canon EOS 400D)
+- Feuille de manguier : [tamanna_rumee, 2021](https://pixabay.com/photos/fruit-mango-organic-tropical-6793350/) (Canon EOS 100D)
+- Coco : [Pudelinchen, 2018](https://pixabay.com/photos/coconut-fruit-palm-fruit-tropical-3528726/) (Panasonic DMC-TZ81)
+- Duo : montage de ces photos
 
 ## Déploiement
 
