@@ -1,0 +1,143 @@
+:root {
+  --encre: #1d1209;
+  --papier: #fff6e0;
+  --mangue: #ffb52e;
+  --coco: #7a4a28;
+  --vert: #2bb5a8;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--papier);
+  color: var(--encre);
+  font-family: "Chalkboard SE", "Comic Neue", "Marker Felt", "Trebuchet MS", sans-serif;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom));
+  background-image: radial-gradient(#f2d9a6 1.5px, transparent 1.5px);
+  background-size: 18px 18px;
+}
+
+header h1 {
+  margin: 4px 0 12px;
+  font-size: clamp(1.6rem, 6vw, 2.6rem);
+  transform: rotate(-2deg);
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+.mango { color: #e0700f; }
+.coco { color: var(--coco); }
+
+main {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.scene {
+  position: relative;
+  border: 4px solid var(--encre);
+  border-radius: 6px 14px 8px 18px;
+  box-shadow: 6px 7px 0 var(--encre);
+  background: #222;
+  overflow: hidden;
+  transform: rotate(0.6deg);
+}
+
+#sortie {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Petit retour caméra pour viser */
+#video {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 24%;
+  border: 3px solid var(--papier);
+  border-radius: 6px;
+  transform: scaleX(-1);
+  background: #000;
+}
+#video.cache { display: none; }
+
+.message {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%) rotate(-1.5deg);
+  margin: 0;
+  padding: 6px 12px;
+  background: var(--papier);
+  border: 3px solid var(--encre);
+  border-radius: 4px;
+  font-size: 0.95rem;
+  max-width: 90%;
+  text-align: center;
+}
+.message:empty { display: none; }
+
+.boutons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+button, .bouton {
+  font: inherit;
+  font-size: 1.05rem;
+  padding: 12px 10px;
+  border: 3px solid var(--encre);
+  border-radius: 10px 4px 12px 6px;
+  background: #fff;
+  color: var(--encre);
+  box-shadow: 3px 4px 0 var(--encre);
+  cursor: pointer;
+  text-align: center;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button:nth-child(2n), .bouton { transform: rotate(-0.8deg); }
+button:active, .bouton:active { transform: translate(2px, 3px); box-shadow: 1px 1px 0 var(--encre); }
+button:disabled { opacity: 0.5; cursor: wait; }
+button.principal { background: var(--mangue); grid-column: 1 / -1; }
+button[hidden] { display: none; }
+
+.vie-privee {
+  margin: 0;
+  font-size: 0.85rem;
+  text-align: center;
+  opacity: 0.75;
+}
+
+#btn-webcam:not([hidden]) ~ .bouton { grid-column: 1 / -1; }
+
+button.video { background: #ff6b5b; }
+button.video.en-cours { background: var(--encre); color: var(--papier); }
+
+.rec {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  margin: 0;
+  padding: 3px 8px;
+  background: #e0241b;
+  color: #fff;
+  border-radius: 4px;
+  font-weight: bold;
+  font-size: 0.9rem;
+  animation: clignote 1s steps(2) infinite;
+}
+.rec[hidden] { display: none; }
+@keyframes clignote { 50% { opacity: 0.55; } }
