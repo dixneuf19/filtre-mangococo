@@ -28,13 +28,16 @@ jobs:
         run: |
           set -euo pipefail
           v="${GITHUB_SHA::8}"
-          sed -i.bak -E "s#\"((\./)?(style\.css|app\.js|config\.js|mp4\.js)|assets/[^\"?]+)\"#\"\1?v=${v}\"#g" index.html app.js config.js mp4.js
+          sed -i.bak -E "s#\"((\./)?(style\.css|app\.js|config\.js|mp4\.js|mp4-software\.js|h264-worker\.js)|assets/[^\"?]+)\"#\"\1?v=${v}\"#g" index.html app.js config.js mp4.js mp4-software.js
           rm -- *.bak
           grep -qF "\"style.css?v=${v}\"" index.html
           grep -qF "\"app.js?v=${v}\"" index.html
           grep -qF "\"./config.js?v=${v}\"" app.js
           grep -qF "\"./mp4.js?v=${v}\"" app.js
           grep -qF "\"./config.js?v=${v}\"" mp4.js
+          grep -qF "\"./mp4-software.js?v=${v}\"" mp4.js
+          grep -qF "\"./config.js?v=${v}\"" mp4-software.js
+          grep -qF "\"h264-worker.js?v=${v}\"" mp4-software.js
           grep -qF "?v=${v}\"" config.js
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
