@@ -25,8 +25,9 @@ body {
 }
 
 header h1 {
-  margin: 4px 0 12px;
-  font-size: clamp(1.6rem, 6vw, 2.6rem);
+  margin: 0 0 8px;
+  font-size: clamp(1.4rem, 6vw, 2.2rem);
+  line-height: 1.2;
   transform: rotate(-2deg);
   text-align: center;
   letter-spacing: 0.02em;
@@ -42,7 +43,12 @@ main {
   gap: 14px;
 }
 
+/* The whole picture and the capture buttons fit on screen together */
 .scene {
+  --around: 205px; /* title, capture buttons and gaps */
+  width: max(200px, min(100%, (100vh - var(--around)) * 0.8));
+  width: max(200px, min(100%, (100svh - var(--around)) * 0.8));
+  align-self: center;
   position: relative;
   border: 4px solid var(--ink);
   border-radius: 6px 14px 8px 18px;
@@ -87,11 +93,62 @@ main {
 }
 .message:empty { display: none; }
 
-.buttons {
+.capture {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  justify-items: center;
+}
+.capture[hidden], .setup[hidden] { display: none; }
+
+.capture button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transform: none;
+}
+.capture .label { font-size: 0.9rem; line-height: 1.1; }
+.capture .side { min-width: 84px; padding: 8px; }
+.capture .icon { font-size: 1.6rem; line-height: 1.1; white-space: nowrap; }
+
+.capture .shutter {
+  min-width: 116px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.shutter .disc {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  background: #fff;
+}
+.shutter .disc::before {
+  content: "";
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #e0241b;
+  transition: all 0.15s;
+}
+.shutter.recording .disc::before { width: 28px; height: 28px; border-radius: 5px; }
+
+.setup {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+  margin: 6px 0 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 3px dashed var(--ink);
 }
+.setup legend { padding: 0 10px; margin: 0 auto; }
+.setup:disabled .button { opacity: 0.5; cursor: wait; }
 
 button, .button {
   font: inherit;
@@ -110,7 +167,7 @@ button, .button {
 button:nth-child(2n), .button { transform: rotate(-0.8deg); }
 button:active, .button:active { transform: translate(2px, 3px); box-shadow: 1px 1px 0 var(--ink); }
 button:disabled { opacity: 0.5; cursor: wait; }
-button.primary { background: var(--mango); grid-column: 1 / -1; }
+button.primary { background: var(--mango); }
 button[hidden] { display: none; }
 
 .privacy {
@@ -119,9 +176,6 @@ button[hidden] { display: none; }
   text-align: center;
   opacity: 0.75;
 }
-
-button.video { background: #ff6b5b; }
-button.video.recording { background: var(--ink); color: var(--paper); }
 
 .rec {
   position: absolute;
@@ -139,11 +193,9 @@ button.video.recording { background: var(--ink); color: var(--paper); }
 .rec[hidden] { display: none; }
 @keyframes blink { 50% { opacity: 0.55; } }
 
-#btn-webcam { grid-column: 1 / -1; }
-button[aria-pressed="true"] { background: #ff4fb0; color: #fff; }
+#btn-webcam, .button[for="face-file"] { grid-column: 1 / -1; }
 
 .placement {
-  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -158,3 +210,20 @@ button[aria-pressed="true"] { background: #ff4fb0; color: #fff; }
 
 #output.placing { touch-action: none; cursor: grab; }
 #output.placing:active { cursor: grabbing; }
+
+/* Phone on its side: buttons next to the picture */
+@media (orientation: landscape) and (max-height: 520px) {
+  header { display: none; }
+  main {
+    max-width: none;
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: 28px;
+    justify-content: center;
+    align-items: center;
+  }
+  .scene { --around: 40px; width: calc((100vh - var(--around)) * 0.8); width: calc((100svh - var(--around)) * 0.8); }
+  .capture { grid-template-columns: 1fr; gap: 10px; }
+  .placement { max-width: 260px; }
+  .setup, .privacy { grid-column: 1 / -1; }
+}

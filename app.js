@@ -37,7 +37,11 @@ const faceFile = $("face-file");
 const btnVideo = $("btn-video");
 const rec = $("rec");
 const recTime = $("rec-time");
+const videoLabel = $("video-label");
+const capture = $("capture");
+const setup = $("setup");
 const btnPlace = $("btn-place");
+const btnDone = $("btn-done");
 const backgroundFile = $("background-file");
 const placementPanel = $("placement");
 const btnReset = $("btn-reset");
@@ -353,7 +357,9 @@ function loop() {
 
 function updateFruitButton() {
   const next = state.backgrounds[(state.backgroundIndex + 1) % state.backgrounds.length];
-  btnFruit.textContent = `${next.emoji} Passer ${next.switchLabel}`;
+  btnFruit.querySelector(".icon").textContent = next.emoji;
+  btnFruit.querySelector(".label").textContent = next.name;
+  btnFruit.setAttribute("aria-label", `Passer à : ${next.name}`);
   btnRemoveBackground.hidden = !currentBackground().custom;
 }
 
@@ -365,11 +371,17 @@ function selectBackground(index) {
 
 btnFruit.addEventListener("click", () => selectBackground((state.backgroundIndex + 1) % state.backgrounds.length));
 
-btnWebcam.addEventListener("click", () => startWebcam());
+btnWebcam.addEventListener("click", () => {
+  startWebcam();
+  showScene();
+});
 
 faceFile.addEventListener("change", () => {
   const file = faceFile.files?.[0];
-  if (file) useFacePhoto(file);
+  if (file) {
+    useFacePhoto(file);
+    showScene();
+  }
   faceFile.value = "";
 });
 
@@ -432,6 +444,7 @@ async function startRecording() {
 
   if (state.placing) togglePlacing(false);
   btnVideo.disabled = true;
+  setup.disabled = true; // the stop button must stay on screen
   loadMp4Library().catch((e) => console.warn("MP4 library not loaded", e));
   let microphone = null;
   try {
@@ -469,6 +482,7 @@ async function startRecording() {
     const blob = new Blob(recording.chunks, { type: type.split(";")[0] });
     recording.chunks = [];
     if (blob.size) exportVideo(blob, extension);
+    else setup.disabled = false;
   };
   recorder.start(1000);
 
@@ -476,7 +490,7 @@ async function startRecording() {
   recording.timer = setInterval(updateClock, 250);
   updateClock();
   rec.hidden = false;
-  btnVideo.textContent = "⏹️ Arrêter le film";
+  videoLabel.textContent = "Arrêter";
   btnVideo.classList.add("recording");
   btnVideo.disabled = false;
 }
@@ -490,10 +504,10 @@ async function exportVideo(blob, extension) {
   const name = fileName("mp4");
   state.exporting = true;
   btnVideo.disabled = true;
-  btnVideo.textContent = "⏳ Préparation de la vidéo…";
+  videoLabel.textContent = "Préparation…";
   try {
     const mp4 = await toMp4(blob, (progress) => {
-      btnVideo.textContent = `⏳ Préparation de la vidéo… ${Math.round(progress * 100)} %`;
+      videoLabel.textContent = `Préparation ${Math.round(progress * 100)} %`;
     });
     await shareOrDownload(mp4, name);
   } catch (e) {
@@ -502,7 +516,8 @@ async function exportVideo(blob, extension) {
     await shareOrDownload(blob, name.replace(/mp4$/, extension));
   } finally {
     state.exporting = false;
-    btnVideo.textContent = "🎬 Filmer avec le son";
+    setup.disabled = false;
+    videoLabel.textContent = "Filmer";
     btnVideo.disabled = false;
   }
 }
@@ -513,7 +528,7 @@ function stopRecording() {
   recording.recorder = null;
   recording.smallCanvas = null;
   rec.hidden = true;
-  btnVideo.textContent = "🎬 Filmer avec le son";
+  videoLabel.textContent = "Filmer";
   btnVideo.classList.remove("recording");
 }
 
@@ -550,7 +565,7 @@ async function addCustomBackground(dataUrl) {
   const img = await loadImage(dataUrl);
   // Starting positions: the coconut's, to be adjusted by hand
   const template = FRUITS.find((f) => f.id === "coconut") ?? FRUITS[0];
-  const background = { ...template, id: "custom", switchLabel: "à ton fond", emoji: "🍍", image: dataUrl, background: "#000", custom: true };
+  const background = { ...template, id: "custom", name: "Mon fond", emoji: "🍍", image: dataUrl, background: "#000", custom: true };
   state.images.set("custom", img);
   state.backgrounds = [...FRUITS, background];
   return state.backgrounds.length - 1;
@@ -599,16 +614,23 @@ btnRemoveBackground.addEventListener("click", () => {
   selectBackground(0);
 });
 
-function togglePlacing(on = !state.placing) {
+function togglePlacing(on) {
   state.placing = on;
   state.selected = null;
   placementPanel.hidden = !on;
-  btnPlace.setAttribute("aria-pressed", String(on));
-  btnPlace.textContent = on ? "✅ Placement terminé" : "✋ Placer yeux et bouche";
+  capture.hidden = on;
+  setup.hidden = on;
   canvas.classList.toggle("placing", on);
+  if (on) showScene();
 }
 
-btnPlace.addEventListener("click", () => togglePlacing());
+// Back to the picture after using the buttons further down
+function showScene() {
+  window.scrollTo(0, 0);
+}
+
+btnPlace.addEventListener("click", () => togglePlacing(true));
+btnDone.addEventListener("click", () => togglePlacing(false));
 
 btnReset.addEventListener("click", () => {
   delete state.placements[currentBackground().id];

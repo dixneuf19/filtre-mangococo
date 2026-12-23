@@ -13,7 +13,7 @@
 export const FRUITS = [
   {
     id: "mango",
-    switchLabel: "à la mangue",
+    name: "Mangue",
     emoji: "🥭",
     image: "assets/mango.webp",
     background: "#2bb5a8",
@@ -23,7 +23,7 @@ export const FRUITS = [
   },
   {
     id: "coconut",
-    switchLabel: "à la coco",
+    name: "Coco",
     emoji: "🥥",
     image: "assets/coconut.webp",
     background: "#ff8a3d",
@@ -34,7 +34,7 @@ export const FRUITS = [
   {
     // Both fruits: the "2" pieces repeat the face on the second one
     id: "duo",
-    switchLabel: "au duo",
+    name: "Duo",
     emoji: "🥭🥥",
     image: "assets/duo.webp",
     background: "#ff6fae",
